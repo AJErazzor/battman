@@ -130,6 +130,8 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
   // the tooltip lists every shown line at that moment
   const box = await p.evaluate(() => { const b = el.shadowRoot.getElementById("c").getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
   await p.mouse.move(box.x + box.w * 0.2, box.y + box.h * 0.5);
+  // Chart.js builds the tooltip on its next frame: wait for it
+  await p.waitForFunction(() => Chart.getChart(el.shadowRoot.getElementById("c")).tooltip.body, null, { timeout: 5000 });
   out.tooltip = await p.evaluate(() => {
     const t = Chart.getChart(el.shadowRoot.getElementById("c")).tooltip;
     return { title: t.title, lines: t.body.map((b) => b.lines.join(" ")) };
