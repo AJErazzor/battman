@@ -463,7 +463,9 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       $("wrap").style.height = `${Number(O.chart_height) || DEFAULTS.chart_height}px`;
 
       const stepMs = TICK_H[rangeId] * 3600 * 1000;
-      const kwTop = kwAxisMax(S.data);
+      // the kW axis is fitted to the lines that can be seen (switched on, not tapped off)
+      const visibleIds = () => shownLines.map((sd) => sd.id).filter((id) => !hidden.has(id));
+      const kwTop = kwAxisMax(S.data, visibleIds());
       const cfg = {
         type: "line",
         data: { datasets: datasets(S) },
@@ -481,6 +483,8 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
                 if (hidden.has(ds.sid)) hidden.delete(ds.sid); else hidden.add(ds.sid);
                 ds.hidden = hidden.has(ds.sid);
                 save();
+                // refit the kW axis to what is still showing
+                legend.chart.options.scales.kw.max = kwAxisMax(S.data, visibleIds());
                 legend.chart.update("none");
               },
             },

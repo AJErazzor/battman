@@ -170,12 +170,13 @@ export function solarOffBlocks(times, solar, forecast, minMs = MIN_OFF_MS) {
   return blocks.filter(([a, b]) => b - a >= minMs);
 }
 
-// The top of the kW axis: fitted to solar and the forecasts.
+// The top of the kW axis: fitted to the lines that can be seen.
+// ids: the lines to fit (the card passes the ones switched on and not hidden); left out: all of them.
 // A little headroom (10%), rounded up to a tidy step so the top label lines up with the others:
 // whole kW up to 6, then 2 kW steps, then 5 kW steps past 20. Never below 1.
-export function kwAxisMax(series) {
+export function kwAxisMax(series, ids = SERIES.map((sd) => sd.id)) {
   let top = 0;
-  for (const id of ["solar", "forecast", "forecast10", "forecast90"]) {
+  for (const id of ids) {
     for (const v of series[id] || []) if (v !== null && v > top) top = v;
   }
   const want = top * 1.1;

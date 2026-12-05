@@ -141,6 +141,7 @@ console.log(JSON.stringify({{
   kwSmall: kwAxisMax({{ solar: [0.2], forecast: [] }}),
   kwNone: kwAxisMax({{}}),
   kwBig: kwAxisMax({{ solar: [19] }}),
+  kwVisible: kwAxisMax({{ solar: [2], forecast: [3], forecast90: [12] }}, ["solar", "forecast"]),
   nums: [num("1.5"), num(""), num("unknown"), num(null), num(0)],
 }}));
 """)
@@ -165,6 +166,7 @@ console.log(JSON.stringify({{
     assert out["kwForecast"] == 14                                # the 90% line counts: 12 + 10% = 13.2, to a 2 kW step
     assert out["kwSmall"] == 1 and out["kwNone"] == 1
     assert out["kwBig"] == 25                                     # past 20: 5 kW steps
+    assert out["kwVisible"] == 4                                  # a line that is off or hidden is not fitted (3 x 1.1)
     assert out["nums"] == [1.5, None, None, None, 0]
 
 
