@@ -1,0 +1,184 @@
+// Battman Solar forecast chart: the figures, kept apart from the card so they can be tested on their own.
+// Used by battman-solar-forecast-chart.js.
+//
+// Everything is put on one 5-minute grid, so the chart's tooltip can list every line at the same moment.
+
+export const STEP_MS = 5 * 60 * 1000;
+const HOUR_MS = 3600 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+// The range pills, in order. Each says where its window starts and how long it is.
+//   today: this day, midnight to midnight
+//   24h:   12 hours back to 12 hours ahead
+//   48h:   today and tomorrow
+//   7d:    today and the next six days (Solcast's forecast for each)
+export const RANGES = [
+  { id: "today", label: "Today" },
+  { id: "24h", label: "24h" },
+  { id: "48h", label: "48h" },
+  { id: "7d", label: "7d" },
+];
+export const DEFAULT_RANGE = "today";
+
+// The lines, in the order they're drawn in the legend. `axis` is the y axis they belong to (one, kW).
+export const SERIES = [
+  { id: "solar", label: "Solar", axis: "kw" },
+  { id: "forecast", label: "Forecast", axis: "kw" },
+  { id: "forecast10", label: "Forecast 10%", axis: "kw" },
+  { id: "forecast90", label: "Forecast 90%", axis: "kw" },
+];
+
+// A number from a sensor state or attribute, or null (never 0 for "missing").
+export function num(v) {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+// HA's time zone's offset from UTC at ms, in ms (Adelaide is +10:30 or +9:30).
+export function tzOffsetMs(ms, tz) {
+  const p = {};
+  new Intl.DateTimeFormat("en-US", {
+    timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+  }).formatToParts(ms).forEach((x) => { p[x.type] = x.value; });
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+  return asUtc - Math.floor(ms / 1000) * 1000;
+}
+
+// Midnight (in HA's time zone) at the start of the day ms falls in.
+export function dayStart(ms, tz) {
+  const off = tzOffsetMs(ms, tz);
+  const local = ms + off;
+  const midnightLocal = Math.floor(local / DAY_MS) * DAY_MS;
+  // the offset can differ at midnight on a daylight-saving day: ask again for that moment
+  return midnightLocal - tzOffsetMs(midnightLocal - off, tz);
+}
+
+// The window a range pill covers: { from, to } in ms.
+export function rangeWindow(rangeId, now, tz) {
+  const midnight = dayStart(now, tz);
+  if (rangeId === "24h") return { from: now - 12 * HOUR_MS, to: now + 12 * HOUR_MS };
+  if (rangeId === "48h") return { from: midnight, to: dayStart(midnight + 2 * DAY_MS + 2 * HOUR_MS, tz) };
+  if (rangeId === "7d") return { from: midnight, to: dayStart(midnight + 7 * DAY_MS + 2 * HOUR_MS, tz) };
+  // today (2 hours past the next midnight, then back to it, so a 23- or 25-hour day still ends at midnight)
+  return { from: midnight, to: dayStart(midnight + DAY_MS + 2 * HOUR_MS, tz) };
+}
+
+// The 5-minute grid over [from, to].
+export function grid(from, to) {
+  const out = [];
+  for (let t = Math.ceil(from / STEP_MS) * STEP_MS; t <= to; t += STEP_MS) out.push(t);
+  return out;
+}
+
+// Solcast's half-hour periods (detailedForecast entries, from any number of day sensors) as points at
+// the middle of each period: [{ t, est, p10, p90 }], in time order. Values are kW.
+export function forecastPoints(detailedLists) {
+  const pts = [];
+  for (const list of detailedLists) {
+    if (!Array.isArray(list)) continue;
+    for (const e of list) {
+      const start = Date.parse(e && e.period_start);
+      if (!Number.isFinite(start)) continue;
+      pts.push({
+        t: start + 15 * 60 * 1000,   // the middle of the half hour
+        est: num(e.pv_estimate),
+        p10: num(e.pv_estimate10),
+        p90: num(e.pv_estimate90),
+      });
+    }
+  }
+  pts.sort((a, b) => a.t - b.t);
+  return pts;
+}
+
+// One forecast figure (key: est / p10 / p90) at each grid time, straight-line between the half-hour
+// points. Outside the forecast: null.
+export function forecastOnGrid(points, times, key) {
+  const usable = points.filter((p) => p[key] !== null);
+  let i = 0;
+  return times.map((t) => {
+    if (!usable.length || t < usable[0].t || t > usable[usable.length - 1].t) return null;
+    while (i < usable.length - 2 && usable[i + 1].t < t) i += 1;
+    const a = usable[i];
+    const b = usable[Math.min(i + 1, usable.length - 1)];
+    if (t <= a.t || b.t === a.t) return a[key];
+    const share = (t - a.t) / (b.t - a.t);
+    return Math.round((a[key] + (b[key] - a[key]) * share) * 1000) / 1000;
+  });
+}
+
+// A sensor's history (HA's history/period rows: { state, last_changed }) as the average of its readings
+// in each 5-minute step of the grid. A step with no reading takes the last reading before it (the
+// sensor hadn't changed). After `now`, and before the first reading: null.
+// scale: multiply each reading (W -> kW is 0.001).
+export function historyOnGrid(rows, times, now, scale = 1) {
+  const readings = (rows || [])
+    .map((r) => ({ t: Date.parse(r.last_changed || r.last_updated), v: num(r.state) }))
+    .filter((r) => Number.isFinite(r.t))
+    .sort((a, b) => a.t - b.t);
+  const out = [];
+  let j = 0;
+  let last = null;   // the latest reading before the current step
+  for (const t of times) {
+    if (t > now) { out.push(null); continue; }
+    let sum = 0;
+    let n = 0;
+    while (j < readings.length && readings[j].t < t + STEP_MS) {
+      if (readings[j].t < t) {
+        last = readings[j].v;              // before this step: only remembered
+      } else if (readings[j].v !== null) {
+        sum += readings[j].v;              // inside this step: averaged
+        n += 1;
+        last = readings[j].v;
+      } else {
+        last = null;                       // unavailable / unknown
+      }
+      j += 1;
+    }
+    const v = n ? sum / n : last;
+    out.push(v === null ? null : Math.round(v * scale * 1000) / 1000);
+  }
+  return out;
+}
+
+// When the panels made nothing while Solcast expected sun: [[from, to], ...].
+// solar / forecast are on the same grid. A block shorter than minMs (a slow start at dawn) is left out.
+export const SUN_KW = 0.5;          // forecast above this: the sun should be producing
+export const OFF_KW = 0.05;         // actual below this: the panels are off
+export const MIN_OFF_MS = 10 * 60 * 1000;
+export function solarOffBlocks(times, solar, forecast, minMs = MIN_OFF_MS) {
+  const blocks = [];
+  let openAt = null;
+  times.forEach((t, i) => {
+    const s = solar[i];
+    const f = forecast[i];
+    const off = s !== null && f !== null && s < OFF_KW && f > SUN_KW;
+    if (off && openAt === null) {
+      openAt = t;                                  // a block starts
+    } else if (!off && openAt !== null) {
+      blocks.push([openAt, t]);                    // it ends
+      openAt = null;
+    }
+  });
+  if (openAt !== null) {
+    // still off at the last reading: the block runs to that step's end
+    const lastSeen = times.filter((t, i) => solar[i] !== null).pop();
+    blocks.push([openAt, lastSeen + STEP_MS]);
+  }
+  return blocks.filter(([a, b]) => b - a >= minMs);
+}
+
+// The top of the kW axis: fitted to solar and the forecasts.
+// A little headroom (10%), rounded up to a tidy step so the top label lines up with the others:
+// whole kW up to 6, then 2 kW steps, then 5 kW steps past 20. Never below 1.
+export function kwAxisMax(series) {
+  let top = 0;
+  for (const id of ["solar", "forecast", "forecast10", "forecast90"]) {
+    for (const v of series[id] || []) if (v !== null && v > top) top = v;
+  }
+  const want = top * 1.1;
+  const step = want > 20 ? 5 : want > 6 ? 2 : 1;
+  return Math.max(1, Math.ceil(want / step) * step);
+}

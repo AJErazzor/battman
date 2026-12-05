@@ -9,7 +9,7 @@
 // passed on to battman-cards.js, so those cards exist before any dashboard draws them.
 
 const SCRIPTS = ["countdown", "lib", "enginelog", "house", "overrides", "log", "cost-compare", "cost-chart", "settings", "theme-studio", "curvy",
-  "pricy", "amber-forecast-chart", "solar-card", "mode-history-strip", "pie-card", "forecast-view", "guide"];
+  "pricy", "amber-forecast-chart", "solar-forecast-chart", "solar-card", "mode-history-strip", "pie-card", "forecast-view", "guide"];
 
 const start = (file) => import(file).catch((e) => console.error(`Battman: ${file} didn't load: ${(e && e.message) || e}`));
 
