@@ -63,6 +63,7 @@ dashboard you own, so every Battman card on it has the editor.
 | `battman-cost-chart` | Daily buy, sell and net cost with Sigen import / export, over N days, a bill cycle or From / To (the range is kept per device; it starts on 5 days on a narrow card, 10 on a wide one). Draws itself; no options | nothing |
 | `battman-cost-compare` | This bill cycle against the last: the running net cost day by day, and how far ahead or behind you are. Draws itself; no options | nothing |
 | `battman-amber-forecast-chart` | Amber's buy and sell price forecasts (price, predicted, low and high) for the next 30 minutes, or 1, 2, 4, 8, 12 or 24 hours; tap a name to hide a line (see [Battman Amber forecast chart](#battman-amber-forecast-chart)). Draws itself; no options | nothing |
+| `battman-solar-forecast-chart` | Today's solar against Solcast's forecast (10% and 90% too), and when the panels were off; today's and tomorrow's kWh figures in the header; Today / 24h / 48h / 7d (see [Battman Solar forecast chart](#battman-solar-forecast-chart)) | nothing |
 | `battman-solar-card` | Live power, today's generation and Solcast's forecast for one or two inverters, as Now / Forecast pills, two stacked tables, or either alone (see [Battman Solar](#battman-solar)) | nothing |
 | `battman-mode-history-strip` | The battery mode over the last 15 minutes to 24 hours as one coloured strip, on its own; tap or drag for the mode at a point (see [Battman Mode history strip](#battman-mode-history-strip)). Draws itself; no options | nothing |
 | `battman-billing` | This billing period's buy, sell, days and income; network fee; bank / reset new income; **Correct totals** popup | button-card |
@@ -219,6 +220,43 @@ Tap a name under the chart to hide or show that line; the range and the hidden l
 device. Hover or tap the chart for every shown line's price in that interval. It reads Amber's two
 forecast sensors and two current-price sensors (amber2mqtt) and says so on the card if one is missing or has no forecasts. It
 refreshes every minute and whenever Amber updates. It has no options.
+
+## Battman Solar forecast chart
+
+`custom:battman-solar-forecast-chart` is today's solar against Solcast's forecast, as a chart. To start
+it draws Actual, Forecast, Forecast 10%, Left and Left 10%; solar, with the forecast and its 10% shaded;
+and a Now marker. The rest is there to turn on. Added from the card picker, it comes with every option written in,
+so its options editor shows each as it is.
+
+- **Header**: big numbers in kWh: today's **Actual**, **Forecast**, **Forecast 10%**, **Forecast 90%**,
+  **Left**, **Left 10%** and **Left 90%**, and a **Tomorrow** row (Forecast, 10%, 90%). Each one is an
+  option (`show_actual`, `show_forecast`, `show_forecast10`, `show_forecast90`, `show_left`, `show_left10`,
+  `show_left90`, `show_tomorrow`, `show_tomorrow10`, `show_tomorrow90`). The 90% figures and the Tomorrow row
+  start off. With all three Tomorrow figures off, the Tomorrow row goes.
+- **Lines**: just solar, on one kW scale: solar power, Solcast's forecast (a faint fill), its 10% and its
+  90% (off to start). `line_solar`, `line_forecast`, `line_forecast10` and `line_forecast90` turn each one
+  on or off; a line turned off isn't drawn at all. `shade_forecast` (on to start) draws the forecast and its
+  10% as shaded areas in the theme's amber, with no outline: the 10% area sits inside the forecast's, so
+  the lighter strip between them is the gap between the two. Turned off, they're lines. Every line is solid, each in its own theme colour:
+  solar orange, the forecast amber, 10% sky and 90% green, so no two lines look alike.
+- **Solar off** (`show_solar_off`, off to start): shading where the panels made nothing (under 0.05 kW) while Solcast
+  expected sun (over 0.5 kW), for 10 minutes or more. It goes by what the panels did, not by the battery
+  mode, so it also shows an inverter that stopped by itself. It's drawn over the forecast's shading and
+  under the solar line.
+- **Now** (`show_now`): a dotted line at the time now.
+- **Range**: the Today (midnight to midnight), 24h (12 hours back to 12 ahead), 48h (today and tomorrow)
+  and 7d (today and the next six days, from Solcast's day sensors) pills. `default_range` picks the
+  first one. The kW scale fits solar and the forecasts. `chart_height` is the chart's height in px (300).
+- Tap a name under the chart to hide or show that line (or the shading); the range and the hidden lines
+  are kept per device. Hover or tap the chart for every shown line at that moment.
+- **Entities**: Sigen's and Solcast's own names to start (`solar_power`, `solar_today`, `forecast_today`,
+  `forecast_tomorrow`, `forecast_remaining`); change any in the card's
+  options. W and Wh sensors are converted to kW and kWh. Days 3 to 7 come from the sensors named like
+  `forecast_today` with `forecast_day_3` … `forecast_day_7` in its place. A sensor the card is set to
+  show that doesn't exist is named on the card.
+
+It reads solar power's history from the window's start, once on load and every 5 minutes, and
+redraws every minute (the Now line moves). Every colour comes from the Battman theme.
 
 ## Battman Solar
 

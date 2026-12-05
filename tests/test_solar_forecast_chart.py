@@ -1,0 +1,232 @@
+"""The Solar forecast chart card (custom:battman-solar-forecast-chart).
+
+- A Chart.js card like the Amber forecast chart (draws itself, in the card picker with its preview picture):
+  today's solar against Solcast's forecast.
+- Header: today's actual / forecast / 10% / 90% / left, and a Tomorrow row (forecast / 10% / 90%), each an option.
+- Just about solar: solar power, Solcast's forecast (a faint fill), 10% and 90%, on one kW scale; shading
+  where the panels made nothing while Solcast expected sun; a dotted Now marker. No dashed lines, no house
+  load or battery %, no second axis.
+- Today / 24h / 48h / 7d pills; tap a name under the chart to hide or show a line. Both kept per device.
+- Every colour is a Battman theme colour, and no two lines share one in any Battman theme.
+- To start: Actual / Forecast / 10% / Left / Left 10%; solar, the forecast and its 10% as shaded areas
+  (no outline, the 10% inside the forecast); Now. The extras
+  (90%, Tomorrow, Solar off) are there to turn on. A card from the card picker has every option written
+  in, so its editor shows them.
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).parents[1] / "custom_components/battman"
+WWW = ROOT / "www"
+CARD = WWW / "battman-solar-forecast-chart.js"
+DATA = WWW / "battman-solar-forecast-data.js"
+CHROME = os.environ.get("BATTMAN_CHROME", "/opt/pw-browsers/chromium-1194/chrome-linux/chrome")
+NODE_PATH = os.environ.get("BATTMAN_NODE_PATH", "/tmp/pwtest/node_modules")
+
+
+def test_a_real_card_in_the_picker() -> None:
+    for f in (CARD, DATA):
+        assert subprocess.run(["node", "--check", str(f)]).returncode == 0, f.name
+    js = CARD.read_text()
+    assert "class BattmanSolarForecastChartCard extends BattmanCardBase" in js
+    assert 'battmanDefine("battman-solar-forecast-chart", BattmanSolarForecastChartCard)' in js
+    assert 'battmanPicker("battman-solar-forecast-chart",' in js
+    assert 'static preview = "solar-forecast-chart.webp";' in js
+    assert (WWW / "previews/solar-forecast-chart.webp").stat().st_size > 1000
+    assert 'from "./battman-card-base.js"' in js and "loadChartJs" in js
+    loaded = re.search(r"const SCRIPTS = \[([^\]]*)\]", (WWW / "battman.js").read_text()).group(1)
+    assert '"solar-forecast-chart"' in loaded
+    # no frame or token, no outside CDN
+    for gone in ("access_token", "iframe", "fetch(", "cdn."):
+        assert gone not in js.lower(), gone
+    docs = (Path(__file__).parents[1] / "docs/cards.md").read_text()
+    assert "`battman-solar-forecast-chart`" in docs and "## Battman Solar forecast chart" in docs
+
+
+def test_every_colour_is_a_theme_colour() -> None:
+    js = CARD.read_text()
+    # no colour written into the card: no #hex, rgb() or hsl() anywhere in it
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", js)
+    assert not re.search(r"\b(rgba?|hsla?)\(", js)
+    # and every theme colour it uses is in every Battman theme
+    used = set(re.findall(r'"(--battman-[a-z-]+)"', js)) | set(re.findall(r"var\((--battman-[a-z-]+)\)", js))
+    assert used
+    for theme in (ROOT / "themes").glob("*.yaml"):
+        text = theme.read_text()
+        for v in used - {"--battman-font"}:
+            assert re.search(rf"^\s+{v[2:]}:", text, re.M), f"{theme.name} has no {v}"
+
+
+def _theme_colour(text: str, name: str) -> str:
+    m = re.search(rf'^\s+battman-{name}:\s*"?([^"\n]+?)"?\s*$', text, re.M)
+    return m.group(1).strip().lower() if m else ""
+
+
+def test_lines_tell_apart_in_every_theme() -> None:
+    js = CARD.read_text()
+    # the line colours, as the card names them
+    line = dict(re.findall(r'(\w+): \{ option: "line_\w+",[^}]*?colour: "--battman-([a-z-]+)"', js))
+    assert line == {"solar": "orange", "forecast": "amber-border-strong", "forecast10": "sky", "forecast90": "green"}
+    for theme in (ROOT / "themes").glob("*.yaml"):
+        text = theme.read_text()
+        solar, ten = _theme_colour(text, "orange"), _theme_colour(text, "sky")
+        ninety = _theme_colour(text, "green")
+        assert len({solar, ten, ninety}) == 3, f"{theme.name}: solar {solar}, 10% {ten}, 90% {ninety}"
+
+
+def test_no_dashed_lines() -> None:
+    js = CARD.read_text()
+    assert "borderDash" not in js          # every line solid
+    assert "setLineDash([2, 3])" in js     # only the Now marker is dotted
+
+
+def _node(code: str):
+    r = subprocess.run(["node", "--input-type=module", "-e", code], capture_output=True, text=True, check=True)
+    return json.loads(r.stdout)
+
+
+def test_the_figures() -> None:
+    out = _node(f"""
+import {{ dayStart, rangeWindow, grid, forecastPoints, forecastOnGrid, historyOnGrid, solarOffBlocks, kwAxisMax, num }}
+  from "{DATA.as_uri()}";
+const TZ = "Australia/Adelaide";
+const H = 3600000;
+// Sat 6 Dec 2026, 14:07 in Adelaide (+10:30)
+const now = Date.parse("2026-12-06T03:37:00Z");
+const mid = dayStart(now, TZ);
+// Solcast: three half hours, 12:00-13:30
+const detailed = [
+  {{ period_start: "2026-12-06T12:00:00+10:30", pv_estimate: 4, pv_estimate10: 2, pv_estimate90: 5 }},
+  {{ period_start: "2026-12-06T12:30:00+10:30", pv_estimate: 6, pv_estimate10: 3, pv_estimate90: 7 }},
+  {{ period_start: "2026-12-06T13:00:00+10:30", pv_estimate: "8", pv_estimate10: null, pv_estimate90: 9 }},
+];
+const pts = forecastPoints([detailed, undefined]);
+const t = (hh, mm) => mid + hh * H + mm * 60000;
+const times = [t(12, 10), t(12, 15), t(12, 30), t(12, 45), t(13, 15), t(13, 20)];
+// history: W readings; one at 11:58 (before the grid), two in the 12:10 step, nothing after
+const rows = [
+  {{ state: "1000", last_changed: new Date(t(11, 58)).toISOString() }},
+  {{ state: "2000", last_changed: new Date(t(12, 11)).toISOString() }},
+  {{ state: "4000", last_changed: new Date(t(12, 13)).toISOString() }},
+  {{ state: "unavailable", last_changed: new Date(t(12, 50)).toISOString() }},
+];
+const hist = historyOnGrid(rows, [t(12, 5), t(12, 10), t(12, 15), t(12, 50), t(13, 55), t(14, 30)], t(14, 7), 0.001);
+// solar off: 0 kW while the forecast says 4+, from 12:15 for 20 minutes; a 5-minute blip at 13:00 is left out
+const g = grid(t(12, 0), t(13, 10));
+const solar = g.map((x) => (x >= t(12, 15) && x < t(12, 35)) || x === t(13, 0) ? 0 : 3);
+const fc = g.map(() => 5);
+console.log(JSON.stringify({{
+  midnightLocal: new Date(mid + 10.5 * H).toISOString(),
+  today: (({{ from, to }}) => [(from - mid) / H, (to - mid) / H])(rangeWindow("today", now, TZ)),
+  h24: (({{ from, to }}) => [(from - now) / H, (to - now) / H])(rangeWindow("24h", now, TZ)),
+  h48: (({{ from, to }}) => [(from - mid) / H, (to - mid) / H])(rangeWindow("48h", now, TZ)),
+  d7: (({{ from, to }}) => [(from - mid) / H, (to - mid) / H])(rangeWindow("7d", now, TZ)),
+  // Adelaide's daylight saving ends 5 April 2027: that day is 25 hours long
+  longDay: (({{ from, to }}) => (to - from) / H)(rangeWindow("today", Date.parse("2027-04-04T02:00:00Z"), TZ)),
+  gridStep: (g[1] - g[0]) / 60000, gridFirst: (g[0] - mid) / H,
+  ptsAt: pts.map((p) => (p.t - mid) / H), p10: pts.map((p) => p.p10),
+  est: forecastOnGrid(pts, times, "est"), p10OnGrid: forecastOnGrid(pts, times, "p10"),
+  hist,
+  off: solarOffBlocks(g, solar, fc).map(([a, b]) => [(a - mid) / H, (b - mid) / H]),
+  offNoForecast: solarOffBlocks(g, solar, g.map(() => null)),
+  kwSolar: kwAxisMax({{ solar: [2, 8.7], forecast: [null, 5] }}),
+  kwForecast: kwAxisMax({{ solar: [2], forecast90: [12] }}),
+  kwSmall: kwAxisMax({{ solar: [0.2], forecast: [] }}),
+  kwNone: kwAxisMax({{}}),
+  kwBig: kwAxisMax({{ solar: [19] }}),
+  nums: [num("1.5"), num(""), num("unknown"), num(null), num(0)],
+}}));
+""")
+    assert out["midnightLocal"] == "2026-12-06T00:00:00.000Z"   # midnight in Adelaide
+    assert out["today"] == [0, 24]
+    assert out["h24"] == [-12, 12]
+    assert out["h48"] == [0, 48]
+    assert out["d7"] == [0, 168]
+    assert out["longDay"] == 25                                   # a daylight-saving day still ends at midnight
+    assert out["gridStep"] == 5 and out["gridFirst"] == 12
+    assert out["ptsAt"] == [12.25, 12.75, 13.25]                  # each half hour at its middle
+    assert out["p10"] == [2, 3, None]                             # missing: null, never 0
+    # 12:10 is before the first point: nothing; 12:15 on it; 12:30 halfway between 4 and 6; 13:20 after the last
+    assert out["est"] == [None, 4, 5, 6, 8, None]
+    assert out["p10OnGrid"] == [None, 2, 2.5, 3, None, None]      # the gap at 13:15 isn't filled with 0
+    # history in kW: 12:05 the last reading before it (1 kW); 12:10 averages its two (3 kW); 12:15 carries on;
+    # 12:50 unavailable: nothing; 13:55 still nothing; 14:30 is after now: nothing
+    assert out["hist"] == [1, 3, 4, None, None, None]
+    assert out["off"] == [[12.25, 12 + 35 / 60]]                  # the 20-minute block only
+    assert out["offNoForecast"] == []                             # no forecast: never "off"
+    assert out["kwSolar"] == 10                                   # 8.7 + 10%, to a 2 kW step
+    assert out["kwForecast"] == 14                                # the 90% line counts: 12 + 10% = 13.2, to a 2 kW step
+    assert out["kwSmall"] == 1 and out["kwNone"] == 1
+    assert out["kwBig"] == 25                                     # past 20: 5 kW steps
+    assert out["nums"] == [1.5, None, None, None, 0]
+
+
+@pytest.mark.skipif(not (Path(CHROME).exists() and Path(NODE_PATH, "playwright").exists() and shutil.which("node")),
+                    reason="needs Playwright and Chromium")
+def test_solar_forecast_chart_in_a_browser() -> None:
+    r = subprocess.run(["node", str(Path(__file__).parent / "js/solar_forecast_check.js"), str(WWW)],
+                       capture_output=True, text=True, timeout=120,
+                       env={**os.environ, "NODE_PATH": NODE_PATH, "CHROME": CHROME})
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout.strip().splitlines()[-1])
+    assert out["errors"] == []
+
+    first = out["first"]
+    assert first["msg"] == "" and first["active"] == ["Today"] and first["title"] == "Solar forecast · kWh today"
+    assert first["today"] == ["Actual=26.8", "Forecast=70.0", "Forecast 10%=42.5", "Left=12.3", "Left 10%=8.1"]
+    # the defaults: no Tomorrow row, no 90%, no shading
+    assert first["tomorrow"] == [] and not first["tomorrowShown"]
+    assert first["labels"] == ["Solar", "Forecast", "Forecast 10%"]
+    assert first["axes"] == ["kw", "x"]                      # one kW scale, nothing on the right
+    assert first["dashed"] == [] and first["forecastFill"] == "origin"
+    assert first["shaded"] == ["Forecast", "Forecast 10%"]   # shaded areas, no outline (shade_forecast)
+    assert first["solarAt1230"] == 0                         # the panels were off 12:00-13:00
+    assert 4.5 < first["solarAt9"] < 5.5                      # W converted to kW
+    assert first["kwMax"] == 10                              # fitted to solar and the forecast (8 kW peak)
+    assert (first["xMax"] - first["xMin"]) == 24 * 3600000   # midnight to midnight
+    assert first["height"] == "300px"
+    # one history fetch, for solar power only
+    assert len(out["firstCalls"]) == 1
+    assert "filter_entity_id=sensor.sigen_plant_pv_power&" in out["firstCalls"][0]
+
+    taps = out["afterTaps"]
+    assert taps["hidden"] == ["Forecast 10%"] and taps["active"] == ["48h"]
+    assert taps["saved"] == {"range": "48h", "hidden": ["forecast10"]}
+    assert (taps["xMax"] - taps["xMin"]) == 48 * 3600000
+    assert re.fullmatch(r"\w{3} \d\d:\d\d", out["tooltip"]["title"][0])
+    assert not any(line.startswith(" Forecast 10%") for line in out["tooltip"]["lines"])   # hidden: not listed
+    assert out["reloaded"]["hidden"] == ["Forecast 10%"] and out["reloaded"]["active"] == ["48h"]   # kept per device
+    assert out["week"]["active"] == ["7d"] and (out["week"]["xMax"] - out["week"]["xMin"]) == 7 * 24 * 3600000
+
+    opts = out["options"]
+    assert opts["title"] == "Roof · kWh today"
+    assert opts["today"] == ["Forecast=70.0", "Forecast 10%=42.5", "Forecast 90%=77.1", "Left=12.3"]
+    assert opts["tomorrow"] == ["90%=65.6"] and opts["tomorrowShown"]
+    assert opts["labels"] == ["Solar", "Forecast", "Forecast 10%", "Forecast 90%", "Solar off"]
+    assert opts["shaded"] == []                                # shade_forecast: false: lines
+    assert len(set(opts["colours"][k] for k in ("Solar", "Forecast 10%", "Forecast 90%"))) == 3   # each its own colour
+    # from the card picker: every option written in, as the defaults
+    # Solar off: drawn over the forecast's areas, under the solar line
+    order = out["offOrder"]
+    assert order.index("off") > order.index("Forecast 10%") and order.index("off") < order.index("Solar")
+    stub = out["stub"]
+    assert stub["show_tomorrow"] is False and stub["show_solar_off"] is False and stub["line_forecast90"] is False
+    assert stub["show_actual"] and stub["show_left10"] and stub["line_forecast10"] and stub["show_now"]
+    assert stub["shade_forecast"] is True
+    assert stub["default_range"] == "today" and stub["chart_height"] == 300 and "type" not in stub
+    assert opts["active"] == ["24h"] and opts["height"] == "360px"
+
+    assert out["missing"].startswith("Entity not found: solar_today → sensor.sigen_plant_daily_pv_energy")
+    assert "no time zone" in out["noTz"]
+    assert out["back"] == ""
+    assert out["badOption"] == "Battman Solar forecast chart has no option colour."
+    assert out["goneOption"] == "Battman Solar forecast chart has no option line_load."   # just about solar
+    assert "default_range must be one of today, 24h, 48h, 7d" in out["badRange"]
+    assert out["picker"] == [{"name": "Battman Solar forecast chart", "preview": True}]
