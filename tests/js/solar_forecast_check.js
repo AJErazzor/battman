@@ -72,6 +72,9 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
   const p = await browser.newPage({ viewport: { width: 440, height: 900 }, timezoneId: "Australia/Adelaide" });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
+  // the clock is pinned to an afternoon (Sat 6 Dec 2026, 14:07 in Adelaide), so the solar history up to
+  // "now" includes the 12:00-13:00 panels-off hour whatever time of day the tests run
+  await p.clock.setFixedTime(new Date("2026-12-06T03:37:00Z"));
   const url = `http://127.0.0.1:${server.address().port}/index.html`;
   const waitChart = () => p.waitForFunction(() => window.el && window.Chart && window.Chart.getChart(window.el.shadowRoot.getElementById("c")),
     null, { timeout: 10000 });
