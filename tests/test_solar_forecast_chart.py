@@ -106,11 +106,12 @@ def _node(code: str):
 
 def test_the_figures() -> None:
     out = _node(f"""
-import {{ dayStart, rangeWindow, grid, forecastPoints, forecastOnGrid, historyOnGrid, solarOffBlocks, kwAxisMax, kwAxisStep, num }}
+import {{ dayStart, rangeWindow, grid, forecastPoints, forecastOnGrid, historyOnGrid, solarOffBlocks, kwAxisMax, kwAxisStep, num,
+  sunHours, tomorrowRating }}
   from "{DATA.as_uri()}";
 const TZ = "Australia/Adelaide";
 const H = 3600000;
-// Sat 6 Dec 2026, 14:07 in Adelaide (+10:30)
+// Sun 6 Dec 2026, 14:07 in Adelaide (+10:30)
 const now = Date.parse("2026-12-06T03:37:00Z");
 const mid = dayStart(now, TZ);
 // Solcast: three half hours, 12:00-13:30
@@ -158,6 +159,22 @@ console.log(JSON.stringify({{
   kwWide: [9.6, 10.5, 25].map((p) => [kwAxisMax({{ solar: [p] }}), kwAxisMax({{ solar: [p] }}, undefined, true)]),
   kwSteps: [kwAxisStep(12), kwAxisStep(12, true), kwAxisStep(9, true), kwAxisStep(30, true)],
   kwVisible: kwAxisMax({{ solar: [2], forecast: [3], forecast90: [12] }}, ["solar", "forecast"]),
+  tomorrow: (({{ from, to }}) => [(from - mid) / H, (to - mid) / H])(rangeWindow("tomorrow", now, TZ)),
+  // sun hours: forecast from 6:20 to 19:40, solar making power 6:05 (before the forecast) to 19:00, out to
+  // whole hours: 6 to 20. Solar's tiny night reading (0.01 kW) isn't sun.
+  sun: (() => {{
+    const day = grid(mid, mid + 24 * H);
+    const at = (x) => (x - mid) / H;
+    const sh = sunHours(day, {{
+      forecast: day.map((x) => (at(x) >= 6 + 1 / 3 && at(x) <= 19 + 2 / 3 ? 3 : 0)),
+      solar: day.map((x) => (at(x) >= 6 + 1 / 12 && at(x) <= 19 ? 2 : 0.01)),
+    }}, TZ);
+    return [at(sh.from), at(sh.to)];
+  }})(),
+  sunNone: sunHours([mid, mid + H], {{ forecast: [0, null], solar: [null, 0] }}, TZ),
+  // against a 40 kWh battery, red below half: full / nearly / bad; nothing to go on: null
+  rating: [[45, 40], [40, 40], [39.9, 40], [20, 40], [19.9, 40], [30, 40, 80], [null, 40], [30, null], [30, 0]]
+    .map(([k, c, r]) => tomorrowRating(k, c, r)),
   nums: [num("1.5"), num(""), num("unknown"), num(null), num(0)],
 }}));
 """)
@@ -187,6 +204,10 @@ console.log(JSON.stringify({{
     assert out["kwWide"] == [[10, 10], [11, 12], [26, 30]]        # kw_wide_steps: the next 2 kW past 10, 5 kW past 20
     assert out["kwSteps"] == [1, 2, 1, 5]                         # a labelled line every kW, unless wide
     assert out["kwVisible"] == 4                                  # a line that is off or hidden is not fitted (3, so 4)
+    assert out["tomorrow"] == [24, 48]                            # the Tomorrow pill: the next day
+    assert out["sun"] == [6, 20]                                  # sun hours, out to whole hours
+    assert out["sunNone"] is None                                 # no sun at all: the whole day is shown
+    assert out["rating"] == ["full", "full", "nearly", "nearly", "bad", "bad", None, None, None]
     assert out["nums"] == [1.5, None, None, None, 0]
 
 
@@ -217,7 +238,9 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert first["solarAt1230"] == 0                         # the panels were off 12:00-13:00
     assert 4.5 < first["solarAt9"] < 5.5                      # W converted to kW
     assert first["kwMax"] == 9 and first["kwStep"] == 1      # 8 kW peak: the next whole kW, a line every kW
-    assert (first["xMax"] - first["xMin"]) == 24 * 3600000   # midnight to midnight
+    # just the sun hours: the forecast is above 0 from 6:20 to 20:10, so 6:00 to 21:00
+    assert first["xMin"] - first["midnight"] == 6 * 3600000 and first["xMax"] - first["midnight"] == 21 * 3600000
+    assert first["pills"] == ["Today", "Tomorrow", "24h", "48h", "7d"]
     assert first["height"] == "300px"
     # one history fetch, for solar power only
     assert len(out["firstCalls"]) == 1
@@ -233,6 +256,10 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     # the tooltip sits at the top of the chart beside the red scrub line
     assert out["tooltip"]["position"] == "battmanTop" and out["tooltip"]["nearTop"] and out["tooltip"]["scrub"]
     assert out["reloaded"]["hidden"] == ["Forecast 10%"] and out["reloaded"]["active"] == ["48h"]   # kept per device
+    # Tomorrow: the next day's sun hours, the forecast only
+    tm = out["tomorrowPill"]
+    assert tm["active"] == ["Tomorrow"] and "Solar" not in tm["labels"]
+    assert tm["xMin"] - tm["midnight"] == 30 * 3600000 and tm["xMax"] - tm["midnight"] == 45 * 3600000
     assert out["week"]["active"] == ["7d"] and (out["week"]["xMax"] - out["week"]["xMin"]) == 7 * 24 * 3600000
 
     opts = out["options"]
@@ -247,6 +274,9 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert grey["todayColours"][0] == "Actual=--battman-orange"
     assert all(c.endswith("=--battman-text-muted") for c in grey["todayColours"][1:])
     assert grey["forecastFill"] == "origin" and grey["shaded"] == ["Forecast", "Forecast 10%"]
+    # rate_tomorrow: 61.7 under the 64 kWh battery (yellow), 37.8 under 60% of it (red), 65.6 fills it (green)
+    assert out["rated"]["tomorrowColours"] == ["Forecast=--battman-yellow", "10%=--battman-red", "90%=--battman-green"]
+    assert out["rated"]["todayColours"][1] == "Forecast=--battman-amber"   # today's numbers keep their lines' colours
     # kw_wide_steps under 10 kW: still the next whole kW (8.8 with 90%), a line every kW
     assert out["wide"]["kwMax"] == 9 and out["wide"]["kwStep"] == 1
     # Solar off: drawn over the forecast's areas, under the solar line
@@ -256,7 +286,8 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert stub["show_tomorrow"] is False and stub["show_solar_off"] is False and stub["line_forecast90"] is False
     assert stub["show_actual"] and stub["show_left10"] and stub["line_forecast10"] and stub["show_now"]
     assert stub["shade_forecast"] is True
-    assert stub["grey_forecast"] is False and stub["kw_wide_steps"] is False
+    assert stub["grey_forecast"] is False and stub["kw_wide_steps"] is False and stub["rate_tomorrow"] is False
+    assert stub["tomorrow_red_below"] == 50 and stub["battery_capacity"] == "sensor.sigen_plant_rated_energy_capacity"
     assert stub["default_range"] == "today" and stub["chart_height"] == 300 and "type" not in stub
     assert opts["active"] == ["24h"] and opts["height"] == "360px"
 
@@ -265,5 +296,5 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert out["back"] == ""
     assert out["badOption"] == "Battman Solar forecast chart has no option colour."
     assert out["goneOption"] == "Battman Solar forecast chart has no option line_load."   # just about solar
-    assert "default_range must be one of today, 24h, 48h, 7d" in out["badRange"]
+    assert "default_range must be one of today, tomorrow, 24h, 48h, 7d" in out["badRange"]
     assert out["picker"] == [{"name": "Battman Solar forecast chart", "preview": True}]

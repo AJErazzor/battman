@@ -11,7 +11,8 @@
 import { BattmanCardBase, SIGEN, battmanDefine, battmanPicker, cssVar, esc, loadChartJs, missingThemeVars } from "./battman-card-base.js";
 import {
   DEFAULT_RANGE, RANGES, SERIES, STEP_MS,
-  dayStart, forecastOnGrid, forecastPoints, grid, historyOnGrid, kwAxisMax, kwAxisStep, num, rangeWindow, solarOffBlocks, tzOffsetMs,
+  dayStart, forecastOnGrid, forecastPoints, grid, historyOnGrid, kwAxisMax, kwAxisStep, num, rangeWindow, solarOffBlocks,
+  sunHours, tomorrowRating, tzOffsetMs,
 } from "./battman-solar-forecast-data.js";
 
 const SAVE_KEY = "battman.solarForecastChart";
@@ -37,6 +38,10 @@ const DEFAULTS = {
   show_tomorrow: false,
   show_tomorrow10: false,
   show_tomorrow90: false,
+  // the Tomorrow numbers coloured against the battery: green (fills it), yellow (nearly),
+  // red (under tomorrow_red_below % of it). Off: each in its line's colour, like today's.
+  rate_tomorrow: false,
+  tomorrow_red_below: 50,
   // the chart
   line_solar: true,
   line_forecast: true,
@@ -53,6 +58,7 @@ const DEFAULTS = {
   forecast_today: "sensor.solcast_pv_forecast_forecast_today",
   forecast_tomorrow: "sensor.solcast_pv_forecast_forecast_tomorrow",
   forecast_remaining: "sensor.solcast_pv_forecast_forecast_remaining_today",
+  battery_capacity: SIGEN.rated_energy_capacity,   // kWh (or Wh); only read with rate_tomorrow on
 };
 const CONFIG_KEYS = ["type", "grid_options", "view_layout", "visibility", ...Object.keys(DEFAULTS)];
 
@@ -75,6 +81,8 @@ const TOMORROW_STATS = [
 ];
 // grey_forecast: the forecast numbers in this grey (Actual keeps solar's colour)
 const GREY_TEXT = "--battman-text-muted";
+// rate_tomorrow: the Tomorrow numbers' colours, by how they compare with the battery's capacity
+const RATING_COLOUR = { full: "--battman-green", nearly: "--battman-yellow", bad: "--battman-red" };
 
 // ---- the lines: their option, sensor and theme colour ----
 const LINE = {
@@ -96,11 +104,14 @@ const OFF_ID = "solar_off";                     // the shading's legend entry
 const OFF_COLOUR = "--battman-pink-border-soft";
 const THEME_VARS = [...new Set([
   ...Object.values(LINE).flatMap((l) => [l.colour, l.fill, l.shade, l.greyShade].filter(Boolean)),
-  OFF_COLOUR, GREY_TEXT, GRID_LINE, SCRUB_LINE, "--battman-text-muted",
+  OFF_COLOUR, GREY_TEXT, GRID_LINE, SCRUB_LINE, "--battman-text-muted", ...Object.values(RATING_COLOUR),
 ])];
 
-// hours between time labels, per range (7d: one a day, at midnight)
-const TICK_H = { today: 3, "24h": 3, "48h": 6, "7d": 24 };
+// hours between time labels, per range (7d: one a day, at midnight). Today and Tomorrow are just the
+// sun hours, so 2.
+const TICK_H = { today: 2, tomorrow: 2, "24h": 3, "48h": 6, "7d": 24 };
+// the ranges cut down to their sun hours (a single day each)
+const SUN_RANGES = ["today", "tomorrow"];
 
 class BattmanSolarForecastChartCard extends BattmanCardBase {
   static cardName = "Battman Solar forecast chart";
@@ -125,7 +136,10 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
         bool("show_forecast90", "Forecast 90%"), bool("show_left", "Left"), bool("show_left10", "Left 10%"),
         bool("show_left90", "Left 90%")] }] },
       { name: "", type: "expandable", title: "Header: tomorrow", schema: [{ name: "", type: "grid", schema: [
-        bool("show_tomorrow", "Forecast"), bool("show_tomorrow10", "10%"), bool("show_tomorrow90", "90%")] }] },
+        bool("show_tomorrow", "Forecast"), bool("show_tomorrow10", "10%"), bool("show_tomorrow90", "90%"),
+        bool("rate_tomorrow", "Colour against the battery")] },
+        { name: "tomorrow_red_below", label: "Red below (% of the battery)",
+          selector: { number: { min: 0, max: 100, step: 5, mode: "box", unit_of_measurement: "%" } } }] },
       { name: "", type: "expandable", title: "Chart", schema: [
         { name: "", type: "grid", schema: [
           bool("line_solar", "Solar power"),
@@ -138,7 +152,8 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       { name: "", type: "expandable", title: "Entities", schema: [
         ent("solar_power", "Solar power (live)"), ent("solar_today", "Solar energy today"),
         ent("forecast_today", "Solcast forecast today"), ent("forecast_tomorrow", "Solcast forecast tomorrow"),
-        ent("forecast_remaining", "Solcast forecast remaining today")] },
+        ent("forecast_remaining", "Solcast forecast remaining today"),
+        ent("battery_capacity", "Battery capacity (for the Tomorrow colours)")] },
     ] };
   }
 
@@ -248,13 +263,18 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
     };
 
     // ---- the header ----
-    function statsHtml(list) {
+    // rated: colour each number by how it compares with the battery (the Tomorrow row, with rate_tomorrow)
+    function statsHtml(list, rated = false) {
+      const capacity = rated ? reading(O.battery_capacity) : null;
       return list
         .filter((s) => O[s.option])
         .map((s) => {
           const v = reading(O[s.entity], s.attr);
           // the colour of its line; in grey_forecast, the forecasts in grey
-          const colour = O.grey_forecast && s.line !== "solar" ? GREY_TEXT : LINE[s.line].colour;
+          let colour = O.grey_forecast && s.line !== "solar" ? GREY_TEXT : LINE[s.line].colour;
+          // rated: green / yellow / red against the battery instead (no number or no capacity: as above)
+          const rating = rated ? tomorrowRating(v, capacity, O.tomorrow_red_below) : null;
+          if (rating) colour = RATING_COLOUR[rating];
           return `<div class="stat">
               <div class="v" style="color:var(${colour})">${v === null ? "–" : v.toFixed(1)}</div>
               <div class="n">${esc(s.label)}</div>
@@ -266,7 +286,7 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       $("titleEl").innerHTML = `${esc(O.title)} <small>· kWh today</small>`;
       $("today").innerHTML = statsHtml(TODAY_STATS);
       $("today").style.display = $("today").innerHTML ? "" : "none";
-      const tmrw = statsHtml(TOMORROW_STATS);
+      const tmrw = statsHtml(TOMORROW_STATS, O.rate_tomorrow);
       $("tomorrow").innerHTML = tmrw;
       $("tomorrow").style.display = tmrw ? "" : "none";
       $("tmrwLabel").style.display = tmrw ? "" : "none";
@@ -310,6 +330,7 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       }
       const needed = new Set();
       for (const s of TODAY_STATS.concat(TOMORROW_STATS)) if (O[s.option]) needed.add(s.entity);
+      if (O.rate_tomorrow && TOMORROW_STATS.some((s) => O[s.option])) needed.add("battery_capacity");
       for (const sd of shownLines) needed.add(LINE[sd.id].entity || "forecast_today");
       const bad = [...needed].filter((k) => !card.hass.states[O[k]]).map((k) => k + " → " + O[k]);
       FATAL = bad.length ? "Entity not found: " + bad.join(", ") + " (set it in the card's options, or turn that figure off)." : null;
@@ -541,8 +562,19 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       return { times, data };
     }
 
+    // The lines cut down to [from, to] (the Today pill's sun hours)
+    function trimSeries(S, { from, to }) {
+      const keep = S.times.map((t) => t >= from && t <= to);
+      const cut = (list) => list.filter((v, i) => keep[i]);
+      const data = {};
+      for (const id of Object.keys(S.data)) data[id] = cut(S.data[id]);
+      return { times: cut(S.times), data };
+    }
+
     function datasets(S) {
-      const out = shownLines.map((sd) => {
+      // Tomorrow: no Solar line (nothing has happened yet), so not in the legend either
+      const lines = rangeId === "tomorrow" ? shownLines.filter((sd) => sd.id !== "solar") : shownLines;
+      const out = lines.map((sd) => {
         const L = LINE[sd.id];
         const ds = {
           label: sd.label, sid: sd.id, hidden: hidden.has(sd.id), yAxisID: sd.axis,
@@ -572,7 +604,7 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
         return ds;
       });
       setFills(out);
-      if (O.show_solar_off) {
+      if (O.show_solar_off && rangeId !== "tomorrow") {
         // the shading's legend entry: no points, a thick bar in the shading's colour
         out.push({ label: "Solar off", sid: OFF_ID, hidden: hidden.has(OFF_ID), yAxisID: "kw", data: [],
           borderColor: COL.off, backgroundColor: COL.off, borderWidth: 8, pointRadius: 0 });
@@ -602,8 +634,17 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       const tz = card.hass.config.time_zone;
       makeFormats(tz);
       const now = Date.now();
-      const win = rangeWindow(rangeId, now, tz);
-      const S = buildSeries(win, now);
+      let win = rangeWindow(rangeId, now, tz);
+      let S = buildSeries(win, now);
+      // Today and Tomorrow: just the sun hours (no flat night either side). The Now line is off the
+      // chart at night, and always on Tomorrow.
+      if (SUN_RANGES.includes(rangeId)) {
+        const sun = sunHours(S.times, S.data, tz);
+        if (sun) {
+          win = sun;
+          S = trimSeries(S, sun);
+        }
+      }
       offBlocks = solarOffBlocks(S.times, S.data.solar, S.data.forecast);
       hideMsg();
       $("wrap").style.height = `${Number(O.chart_height) || DEFAULTS.chart_height}px`;
@@ -701,10 +742,11 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       // a fetch already under way: wait for it first
       if (inflight) await inflight;
       const tz = card.hass.config.time_zone;
-      const win = rangeWindow(rangeId, Date.now(), tz);
-      const stale = !history || history.from !== win.from || Date.now() - history.fetchedAt > HISTORY_EVERY_MS;
+      // history from the window's start; Tomorrow's is in the future, so it reads today's (as Today does)
+      const from = rangeWindow(rangeId === "tomorrow" ? "today" : rangeId, Date.now(), tz).from;
+      const stale = !history || history.from !== from || Date.now() - history.fetchedAt > HISTORY_EVERY_MS;
       if (force || stale) {
-        if (!inflight) inflight = fetchHistory(win.from).finally(() => { inflight = null; });
+        if (!inflight) inflight = fetchHistory(from).finally(() => { inflight = null; });
         await inflight;
       }
       render();
@@ -729,7 +771,7 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
     }
 
     // a header sensor changed: redraw the header; a forecast changed: redraw the chart
-    const headerKeys = ["solar_today", "forecast_today", "forecast_tomorrow", "forecast_remaining"];
+    const headerKeys = ["solar_today", "forecast_today", "forecast_tomorrow", "forecast_remaining", "battery_capacity"];
     let lastRetry = 0;
     function hassChanged(old) {
       if (!started) return;
