@@ -11,7 +11,7 @@
  *     same options: slice_gap is the gap between blocks (% of the bar), min_pct_label puts the %
  *     inside a block of at least that many percent (when it fits), and the legend sits under the
  *     bar (or above it with legend: top) as a wrapping row naming every block, small ones too. The total is shown above the bar.
- * Used by the NEM mix card, so Battman needs no extra HACS card for it.
+ * Used by the NEM mix card, so Battman needs no extra Marketplace card for it.
  *
  * A dependency-free doughnut chart card for Home Assistant with built-in
  * entity filtering, a sorted value legend, and freeze-on-hover updates.

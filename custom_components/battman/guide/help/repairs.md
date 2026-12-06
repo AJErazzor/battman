@@ -18,7 +18,7 @@ Most Repairs clear by themselves once the problem is fixed, usually after the re
 <a id="restart-required"></a>
 ### Restart to finish updating Battman
 
-**What it means:** a new version of Battman has been installed (usually by HACS), but Home Assistant is still running the old one. The new version only starts when Home Assistant restarts.
+**What it means:** a new version of Battman has been installed (usually from the Marketplace), but Home Assistant is still running the old one. The new version only starts when Home Assistant restarts.
 
 **Why it appears:** every 5 minutes Battman compares the version on disk with the one that's running. It appears for any difference, including going back to an older version.
 
@@ -85,7 +85,7 @@ frontend:
 
 **Why it appears:** Battman needs **button-card**, **card-mod** and **modern-circular-gauge**. It checks for them when it starts.
 
-**Fix:** in HACS, search for each one by name and download it. Then restart Home Assistant and refresh your browser. Because Battman only checks when it starts, the Repair stays until that restart.
+**Fix:** in the Marketplace, search for each one by name and download it. Then restart Home Assistant and refresh your browser. Because Battman only checks when it starts, the Repair stays until that restart.
 
 ## The integrations Battman reads
 
@@ -116,14 +116,14 @@ This Repair doesn't report an entity that exists but is unavailable (for example
 
 **What it means:** your Sigenergy-Local-Modbus integration is older than 1.1.0. Battman uses entity names that only exist from 1.1.0 on.
 
-**Fix:** update it in HACS, then restart Home Assistant. If its entities were made by an older version they may still have older names; [Battman can't find entities it uses](#missing-entities) then names any Battman can't find.
+**Fix:** update it in the Marketplace, then restart Home Assistant. If its entities were made by an older version they may still have older names; [Battman can't find entities it uses](#missing-entities) then names any Battman can't find.
 
 <a id="opennem-missing"></a>
 ### Battman's NEM mix card needs OpenNEM
 
 **What it means:** the NEM mix card on the Power view shows where your region's electricity comes from and goes. Its figures come from the **OpenNEM** integration, which isn't installed, so the card is empty.
 
-**Fix:** if you want the card, in HACS search for **OpenNEM**, download it and restart Home Assistant. Then go to **Settings → Devices & services → Add integration → OpenNEM** and pick your region. Battman finds it by itself.
+**Fix:** if you want the card, in the Marketplace search for **OpenNEM**, download it and restart Home Assistant. Then go to **Settings → Devices & services → Add integration → OpenNEM** and pick your region. Battman finds it by itself.
 
 **Don't want it?** OpenNEM is optional and nothing else in Battman uses it. Press **Ignore** on the Repair and remove the NEM mix card from your dashboard.
 
