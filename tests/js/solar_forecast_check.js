@@ -10,7 +10,7 @@ const http = require("http");
   const www = process.argv[2];
   // the theme colours the card reads (a Battman theme's names)
   const themeVars = ["orange", "amber", "sky", "green", "text-muted", "pink-border-soft", "amber-border-light",
-    "sky-border-light", "border-neutral", "text-dim", "red", "amber-wash", "orange-soft-bg", "orange-border-strong"]
+    "sky-border-light", "border-neutral", "text-dim", "red", "yellow", "amber-wash", "orange-soft-bg", "orange-border-strong"]
     .map((n, i) => `--battman-${n}:#${(0x203040 + i * 0x101010).toString(16)}`).join(";");
   const page = `<!doctype html><html><head><style>
 :root{${themeVars};--divider-color:#333;--secondary-text-color:#aaa;--primary-text-color:#eee;--card-background-color:#1e1e2e}
@@ -36,6 +36,7 @@ window.STATES = {
   "sensor.solcast_pv_forecast_forecast_remaining_today": st(12.3, { estimate10: 8.1, estimate90: 14.2 }),
   "sensor.sigen_plant_daily_pv_energy": st(26.8),
   "sensor.sigen_plant_pv_power": st(3200, { unit_of_measurement: "W" }),   // W: drawn as kW
+  "sensor.sigen_plant_rated_energy_capacity": st(64),                     // the battery, for the Tomorrow colours
 };
 // history: solar (in W) follows the bell, except 12:00-13:00 when it's 0 (panels off)
 const hist = (id, f) => Array.from({ length: 288 }, (_, i) => midnight + i * 300000).filter((t) => t <= now)
@@ -101,6 +102,8 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
     return {
       title: r.getElementById("titleEl").textContent,
       today: stats("today"), tomorrow: stats("tomorrow"), todayColours: statColours("today"),
+      tomorrowColours: statColours("tomorrow"),
+      pills: [...r.querySelectorAll(".pill")].map((b) => b.textContent),
       tomorrowShown: r.getElementById("tmrwLabel").style.display !== "none",
       active: [...r.querySelectorAll(".pill.active")].map((b) => b.textContent),
       labels: ds.map((d) => d.label),
@@ -113,7 +116,7 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
       axes: c ? Object.keys(c.options.scales).sort() : [], kwMax: c ? c.scales.kw.max : null,
       kwStep: c ? c.options.scales.kw.ticks.stepSize : null,
       verticalGrid: c ? c.options.scales.x.grid.drawOnChartArea !== false : null,
-      xMin: c ? c.scales.x.min : null, xMax: c ? c.scales.x.max : null,
+      xMin: c ? c.scales.x.min : null, xMax: c ? c.scales.x.max : null, midnight: MIDNIGHT,
       saved: JSON.parse(localStorage.getItem("battman.solarForecastChart")),
       msg: r.getElementById("msg").style.display === "none" ? "" : r.getElementById("msg").textContent,
       height: r.getElementById("wrap").style.height,
@@ -150,6 +153,11 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
   await waitChart();
   out.reloaded = await info();
 
+  // Tomorrow: Solcast's forecast for the next day's sun hours; no Solar line
+  await p.evaluate(() => [...el.shadowRoot.querySelectorAll(".pill")].find((b) => b.textContent === "Tomorrow").click());
+  await p.waitForTimeout(200);
+  out.tomorrowPill = await info();
+
   // 7d: Solcast's later days too
   await p.evaluate(() => [...el.shadowRoot.querySelectorAll(".pill")].find((b) => b.textContent === "7d").click());
   await p.waitForTimeout(200);
@@ -169,6 +177,12 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
   await waitChart();
   await p.waitForTimeout(200);
   out.grey = await info();
+  // rate_tomorrow: the Tomorrow numbers against the battery (64 kWh, red under 60%: 38.4)
+  await p.evaluate(() => make({ show_tomorrow: true, show_tomorrow10: true, show_tomorrow90: true,
+    rate_tomorrow: true, tomorrow_red_below: 60 }));
+  await waitChart();
+  await p.waitForTimeout(200);
+  out.rated = await info();
   // kw_wide_steps: the chart's peak is under 10 kW, so still a line every kW
   await p.evaluate(() => make({ kw_wide_steps: true, line_forecast90: true }));
   await waitChart();

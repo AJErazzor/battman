@@ -8,12 +8,14 @@ const HOUR_MS = 3600 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 
 // The range pills, in order. Each says where its window starts and how long it is.
-//   today: this day, midnight to midnight
+//   today: this day, midnight to midnight (the card shows just its sun hours: see sunHours)
+//   tomorrow: the next day, midnight to midnight (Solcast's forecast only; the card shows its sun hours too)
 //   24h:   12 hours back to 12 hours ahead
 //   48h:   today and tomorrow
 //   7d:    today and the next six days (Solcast's forecast for each)
 export const RANGES = [
   { id: "today", label: "Today" },
+  { id: "tomorrow", label: "Tomorrow" },
   { id: "24h", label: "24h" },
   { id: "48h", label: "48h" },
   { id: "7d", label: "7d" },
@@ -60,6 +62,10 @@ export function rangeWindow(rangeId, now, tz) {
   const midnight = dayStart(now, tz);
   if (rangeId === "24h") return { from: now - 12 * HOUR_MS, to: now + 12 * HOUR_MS };
   if (rangeId === "48h") return { from: midnight, to: dayStart(midnight + 2 * DAY_MS + 2 * HOUR_MS, tz) };
+  if (rangeId === "tomorrow") {
+    const next = dayStart(midnight + DAY_MS + 2 * HOUR_MS, tz);
+    return { from: next, to: dayStart(next + DAY_MS + 2 * HOUR_MS, tz) };
+  }
   if (rangeId === "7d") return { from: midnight, to: dayStart(midnight + 7 * DAY_MS + 2 * HOUR_MS, tz) };
   // today (2 hours past the next midnight, then back to it, so a 23- or 25-hour day still ends at midnight)
   return { from: midnight, to: dayStart(midnight + DAY_MS + 2 * HOUR_MS, tz) };
@@ -188,4 +194,41 @@ export function kwAxisMax(series, ids = SERIES.map((sd) => sd.id), wide = false)
 // rounds (2 kW past 10, 5 kW past 20).
 export function kwAxisStep(max, wide = false) {
   return !wide ? 1 : max > 20 ? 5 : max > 10 ? 2 : 1;
+}
+
+// How a day's forecast (kWh) compares with the battery's capacity (kWh), for the Tomorrow numbers' colours:
+//   "full":   at least the capacity: enough to fill the battery
+//   "nearly": under that, but not under redBelow % of it
+//   "bad":    under redBelow % of the capacity
+// null when either figure is missing or the capacity isn't above 0 (the number keeps its usual colour).
+export function tomorrowRating(kwh, capacity, redBelow = 50) {
+  if (kwh === null || kwh === undefined || !(capacity > 0)) return null;
+  if (kwh >= capacity) return "full";
+  if (kwh < (capacity * redBelow) / 100) return "bad";
+  return "nearly";
+}
+
+// The Today pill's sun hours: the first sun to the last, out to whole hours (in HA's time zone), so
+// the chart isn't half night. "Sun" is any forecast line above 0, or solar
+// actually making power (above OFF_KW), whichever starts earlier and ends later.
+// times / series: the day's 5-minute grid and its lines. Returns { from, to } inside the grid, or null
+// when there's no sun at all (no forecast, no solar): then the whole day is shown.
+export function sunHours(times, series, tz) {
+  let first = null;
+  let last = null;
+  times.forEach((t, i) => {
+    const forecastUp = ["forecast", "forecast10", "forecast90"].some((id) => ((series[id] || [])[i] || 0) > 0);
+    const solarUp = ((series.solar || [])[i] || 0) > OFF_KW;
+    if (forecastUp || solarUp) {
+      if (first === null) first = t;
+      last = t;
+    }
+  });
+  if (first === null) return null;
+  // out to the whole hour (local time: Adelaide is a half hour off UTC)
+  const offFrom = tzOffsetMs(first, tz);
+  const from = Math.floor((first + offFrom) / HOUR_MS) * HOUR_MS - offFrom;
+  const offTo = tzOffsetMs(last, tz);
+  const to = Math.ceil((last + offTo) / HOUR_MS) * HOUR_MS - offTo;
+  return { from: Math.max(from, times[0]), to: Math.min(to, times[times.length - 1]) };
 }

@@ -63,7 +63,7 @@ dashboard you own, so every Battman card on it has the editor.
 | `battman-cost-chart` | Daily buy, sell and net cost with Sigen import / export, over N days, a bill cycle or From / To (the range is kept per device; it starts on 5 days on a narrow card, 10 on a wide one). Draws itself; no options | nothing |
 | `battman-cost-compare` | This bill cycle against the last: the running net cost day by day, and how far ahead or behind you are. Draws itself; no options | nothing |
 | `battman-amber-forecast-chart` | Amber's buy and sell price forecasts (price, predicted, low and high) for the next 30 minutes, or 1, 2, 4, 8, 12 or 24 hours; tap a name to hide a line (see [Battman Amber forecast chart](#battman-amber-forecast-chart)). Draws itself; no options | nothing |
-| `battman-solar-forecast-chart` | Today's solar against Solcast's forecast (10% and 90% too), and when the panels were off; today's and tomorrow's kWh figures in the header; Today / 24h / 48h / 7d (see [Battman Solar forecast chart](#battman-solar-forecast-chart)) | nothing |
+| `battman-solar-forecast-chart` | Today's solar against Solcast's forecast (10% and 90% too), and when the panels were off; today's and tomorrow's kWh figures in the header; Today / Tomorrow / 24h / 48h / 7d (see [Battman Solar forecast chart](#battman-solar-forecast-chart)) | nothing |
 | `battman-solar-card` | Live power, today's generation and Solcast's forecast for one or two inverters, as Now / Forecast pills, two stacked tables, or either alone (see [Battman Solar](#battman-solar)) | nothing |
 | `battman-mode-history-strip` | The battery mode over the last 15 minutes to 24 hours as one coloured strip, on its own; tap or drag for the mode at a point (see [Battman Mode history strip](#battman-mode-history-strip)). Draws itself; no options | nothing |
 | `battman-billing` | This billing period's buy, sell, days and income; network fee; bank / reset new income; **Correct totals** popup | button-card |
@@ -234,6 +234,10 @@ so its options editor shows each as it is.
   `show_left90`, `show_tomorrow`, `show_tomorrow10`, `show_tomorrow90`). The 90% figures and the Tomorrow row
   start off. With all three Tomorrow figures off, the Tomorrow row goes. Each number is in its line's
   colour (Actual orange, Forecast and Left amber, 10% sky, 90% green), so you can match it to the chart.
+- **Tomorrow against the battery** (`rate_tomorrow`, off to start): the Tomorrow numbers in green when
+  they'd fill the battery (at least its capacity), yellow when nearly, and red when under
+  `tomorrow_red_below` % of it (50). The capacity comes from `battery_capacity` (Sigen's rated energy
+  capacity to start). Today's numbers keep their lines' colours.
 - **Lines**: just solar, on one kW scale: solar power, Solcast's forecast (a faint fill), its 10% and its
   90% (off to start). `line_solar`, `line_forecast`, `line_forecast10` and `line_forecast90` turn each one
   on or off; a line turned off isn't drawn at all. `shade_forecast` (on to start) draws the forecast and its
@@ -252,8 +256,11 @@ so its options editor shows each as it is.
   until it's clear and a short solid line joins it to the Now line; the chart never grows to make room.
 - **Grid**: a dotted line across the chart at each labelled kW (drawn over the shading, under solar). No
   vertical lines.
-- **Range**: the Today (midnight to midnight), 24h (12 hours back to 12 ahead), 48h (today and tomorrow)
-  and 7d (today and the next six days, from Solcast's day sensors) pills. `default_range` picks the
+- **Range**: the Today, Tomorrow, 24h (12 hours back to 12 ahead), 48h (today and tomorrow) and 7d (today
+  and the next six days, from Solcast's day sensors) pills. Today and Tomorrow show just that day's sun
+  hours: from the first sun to the last (the forecast above 0, or the panels making power), out to whole
+  hours, with a time label every 2 hours. With no forecast and no solar at all, the whole day. The Now line
+  is off the chart at night. Tomorrow is Solcast's forecast only (no Solar line, no Now line). `default_range` picks the
   first one. `chart_height` is the chart's height in px (300).
 - **kW scale**: from 0 to the next whole kW above the highest point of the lines you can see (a line turned
   off or hidden from the legend doesn't count, and the scale refits when you tap one). A peak exactly on a
