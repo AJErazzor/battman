@@ -172,14 +172,20 @@ export function solarOffBlocks(times, solar, forecast, minMs = MIN_OFF_MS) {
 
 // The top of the kW axis: fitted to the lines that can be seen.
 // ids: the lines to fit (the card passes the ones switched on and not hidden); left out: all of them.
-// A little headroom (10%), rounded up to a tidy step so the top label lines up with the others:
-// whole kW up to 6, then 2 kW steps, then 5 kW steps past 20. Never below 1.
-export function kwAxisMax(series, ids = SERIES.map((sd) => sd.id)) {
+// The next labelled line above the highest value (a peak exactly on a line goes up one more, so it
+// never sits on the chart's top edge): the next whole kW; or, with wide (the card's kw_wide_steps), the
+// next 2 kW past 10 and the next 5 kW past 20. Never below 1.
+export function kwAxisMax(series, ids = SERIES.map((sd) => sd.id), wide = false) {
   let top = 0;
   for (const id of ids) {
     for (const v of series[id] || []) if (v !== null && v > top) top = v;
   }
-  const want = top * 1.1;
-  const step = want > 20 ? 5 : want > 6 ? 2 : 1;
-  return Math.max(1, Math.ceil(want / step) * step);
+  const step = !wide ? 1 : top >= 20 ? 5 : top >= 10 ? 2 : 1;
+  return Math.max(1, (Math.floor(top / step) + 1) * step);
+}
+
+// The gap between the kW axis's labelled lines, for a top of max: every kW; or, with wide, as kwAxisMax
+// rounds (2 kW past 10, 5 kW past 20).
+export function kwAxisStep(max, wide = false) {
+  return !wide ? 1 : max > 20 ? 5 : max > 10 ? 2 : 1;
 }

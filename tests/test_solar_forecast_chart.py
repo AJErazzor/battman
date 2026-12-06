@@ -4,12 +4,15 @@
   today's solar against Solcast's forecast.
 - Header: today's actual / forecast / 10% / 90% / left, and a Tomorrow row (forecast / 10% / 90%), each an option.
 - Just about solar: solar power, Solcast's forecast (a faint fill), 10% and 90%, on one kW scale; shading
-  where the panels made nothing while Solcast expected sun; a dotted Now marker. No dashed lines, no house
-  load or battery %, no second axis.
+  where the panels made nothing while Solcast expected sun; a dotted Now marker with a box in solar's colour
+  that moves aside off the lines; dotted kW lines (no vertical ones); a red scrub line with the tooltip at the
+  top. No dashed lines, no house load or battery %, no second axis.
+- The kW axis tops out at the next whole kW above the lines you can see (kw_wide_steps: 2 kW past 10).
+- Header numbers take their line's colour (grey_forecast: the forecasts in grey).
 - Today / 24h / 48h / 7d pills; tap a name under the chart to hide or show a line. Both kept per device.
 - Every colour is a Battman theme colour, and no two lines share one in any Battman theme.
 - To start: Actual / Forecast / 10% / Left / Left 10%; solar, the forecast and its 10% as shaded areas
-  (no outline, the 10% inside the forecast); Now. The extras
+  (no outline, the forecast a band above the 10%); Now. The extras
   (90%, Tomorrow, Solar off) are there to turn on. A card from the card picker has every option written
   in, so its editor shows them.
 """
@@ -73,12 +76,21 @@ def test_lines_tell_apart_in_every_theme() -> None:
     js = CARD.read_text()
     # the line colours, as the card names them
     line = dict(re.findall(r'(\w+): \{ option: "line_\w+",[^}]*?colour: "--battman-([a-z-]+)"', js))
-    assert line == {"solar": "orange", "forecast": "amber-border-strong", "forecast10": "sky", "forecast90": "green"}
+    assert line == {"solar": "orange", "forecast": "amber", "forecast10": "sky", "forecast90": "green"}
     for theme in (ROOT / "themes").glob("*.yaml"):
         text = theme.read_text()
-        solar, ten = _theme_colour(text, "orange"), _theme_colour(text, "sky")
-        ninety = _theme_colour(text, "green")
-        assert len({solar, ten, ninety}) == 3, f"{theme.name}: solar {solar}, 10% {ten}, 90% {ninety}"
+        colours = {k: _theme_colour(text, v) for k, v in line.items()}
+        assert len(set(colours.values())) == 4, f"{theme.name}: {colours}"
+
+
+def test_header_numbers_match_their_lines() -> None:
+    js = CARD.read_text()
+    # each header number names the line it takes its colour from
+    stats = re.findall(r'\{ option: "show_(\w+)", label: "[^"]+", entity: "\w+",(?: attr: "\w+",)? line: "(\w+)" \}', js)
+    assert dict(stats) == {
+        "actual": "solar", "forecast": "forecast", "forecast10": "forecast10", "forecast90": "forecast90",
+        "left": "forecast", "left10": "forecast10", "left90": "forecast90",
+        "tomorrow": "forecast", "tomorrow10": "forecast10", "tomorrow90": "forecast90"}
 
 
 def test_no_dashed_lines() -> None:
@@ -94,7 +106,7 @@ def _node(code: str):
 
 def test_the_figures() -> None:
     out = _node(f"""
-import {{ dayStart, rangeWindow, grid, forecastPoints, forecastOnGrid, historyOnGrid, solarOffBlocks, kwAxisMax, num }}
+import {{ dayStart, rangeWindow, grid, forecastPoints, forecastOnGrid, historyOnGrid, solarOffBlocks, kwAxisMax, kwAxisStep, num }}
   from "{DATA.as_uri()}";
 const TZ = "Australia/Adelaide";
 const H = 3600000;
@@ -141,6 +153,10 @@ console.log(JSON.stringify({{
   kwSmall: kwAxisMax({{ solar: [0.2], forecast: [] }}),
   kwNone: kwAxisMax({{}}),
   kwBig: kwAxisMax({{ solar: [19] }}),
+  kwPeak8: kwAxisMax({{ forecast: [7.98] }}),
+  kwOnLine: kwAxisMax({{ forecast: [8] }}),
+  kwWide: [9.6, 10.5, 25].map((p) => [kwAxisMax({{ solar: [p] }}), kwAxisMax({{ solar: [p] }}, undefined, true)]),
+  kwSteps: [kwAxisStep(12), kwAxisStep(12, true), kwAxisStep(9, true), kwAxisStep(30, true)],
   kwVisible: kwAxisMax({{ solar: [2], forecast: [3], forecast90: [12] }}, ["solar", "forecast"]),
   nums: [num("1.5"), num(""), num("unknown"), num(null), num(0)],
 }}));
@@ -162,11 +178,15 @@ console.log(JSON.stringify({{
     assert out["hist"] == [1, 3, 4, None, None, None]
     assert out["off"] == [[12.25, 12 + 35 / 60]]                  # the 20-minute block only
     assert out["offNoForecast"] == []                             # no forecast: never "off"
-    assert out["kwSolar"] == 10                                   # 8.7 + 10%, to a 2 kW step
-    assert out["kwForecast"] == 14                                # the 90% line counts: 12 + 10% = 13.2, to a 2 kW step
+    assert out["kwSolar"] == 9                                    # 8.7: the next whole kW
+    assert out["kwPeak8"] == 8                                    # 7.98: the next whole kW
+    assert out["kwOnLine"] == 9                                   # exactly 8: one more, so it isn't on the top edge
+    assert out["kwForecast"] == 13                                # the 90% line counts: 12, so 13
     assert out["kwSmall"] == 1 and out["kwNone"] == 1
-    assert out["kwBig"] == 25                                     # past 20: 5 kW steps
-    assert out["kwVisible"] == 4                                  # a line that is off or hidden is not fitted (3 x 1.1)
+    assert out["kwBig"] == 20                                     # 19: the next whole kW
+    assert out["kwWide"] == [[10, 10], [11, 12], [26, 30]]        # kw_wide_steps: the next 2 kW past 10, 5 kW past 20
+    assert out["kwSteps"] == [1, 2, 1, 5]                         # a labelled line every kW, unless wide
+    assert out["kwVisible"] == 4                                  # a line that is off or hidden is not fitted (3, so 4)
     assert out["nums"] == [1.5, None, None, None, 0]
 
 
@@ -187,11 +207,16 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert first["tomorrow"] == [] and not first["tomorrowShown"]
     assert first["labels"] == ["Solar", "Forecast", "Forecast 10%"]
     assert first["axes"] == ["kw", "x"]                      # one kW scale, nothing on the right
-    assert first["dashed"] == [] and first["forecastFill"] == "origin"
-    assert first["shaded"] == ["Forecast", "Forecast 10%"]   # shaded areas, no outline (shade_forecast)
+    # shaded areas, no outline (shade_forecast): the 10% from 0, the forecast a band down to the 10% line (dataset 2)
+    assert first["dashed"] == [] and first["forecastFill"] == 2
+    assert first["shaded"] == ["Forecast", "Forecast 10%"]
+    # each header number in its line's colour
+    assert first["todayColours"] == ["Actual=--battman-orange", "Forecast=--battman-amber", "Forecast 10%=--battman-sky",
+                                     "Left=--battman-amber", "Left 10%=--battman-sky"]
+    assert first["verticalGrid"] is False                    # dotted kW lines only, no vertical lines
     assert first["solarAt1230"] == 0                         # the panels were off 12:00-13:00
     assert 4.5 < first["solarAt9"] < 5.5                      # W converted to kW
-    assert first["kwMax"] == 10                              # fitted to solar and the forecast (8 kW peak)
+    assert first["kwMax"] == 9 and first["kwStep"] == 1      # 8 kW peak: the next whole kW, a line every kW
     assert (first["xMax"] - first["xMin"]) == 24 * 3600000   # midnight to midnight
     assert first["height"] == "300px"
     # one history fetch, for solar power only
@@ -202,8 +227,11 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert taps["hidden"] == ["Forecast 10%"] and taps["active"] == ["48h"]
     assert taps["saved"] == {"range": "48h", "hidden": ["forecast10"]}
     assert (taps["xMax"] - taps["xMin"]) == 48 * 3600000
+    assert taps["forecastFill"] == "origin"                  # 10% hidden: the forecast's area goes down to 0
     assert re.fullmatch(r"\w{3} \d\d:\d\d", out["tooltip"]["title"][0])
     assert not any(line.startswith(" Forecast 10%") for line in out["tooltip"]["lines"])   # hidden: not listed
+    # the tooltip sits at the top of the chart beside the red scrub line
+    assert out["tooltip"]["position"] == "battmanTop" and out["tooltip"]["nearTop"] and out["tooltip"]["scrub"]
     assert out["reloaded"]["hidden"] == ["Forecast 10%"] and out["reloaded"]["active"] == ["48h"]   # kept per device
     assert out["week"]["active"] == ["7d"] and (out["week"]["xMax"] - out["week"]["xMin"]) == 7 * 24 * 3600000
 
@@ -214,7 +242,13 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert opts["labels"] == ["Solar", "Forecast", "Forecast 10%", "Forecast 90%", "Solar off"]
     assert opts["shaded"] == []                                # shade_forecast: false: lines
     assert len(set(opts["colours"][k] for k in ("Solar", "Forecast 10%", "Forecast 90%"))) == 3   # each its own colour
-    # from the card picker: every option written in, as the defaults
+    # grey_forecast: the forecast numbers grey, Actual still solar's colour; both areas from 0
+    grey = out["grey"]
+    assert grey["todayColours"][0] == "Actual=--battman-orange"
+    assert all(c.endswith("=--battman-text-muted") for c in grey["todayColours"][1:])
+    assert grey["forecastFill"] == "origin" and grey["shaded"] == ["Forecast", "Forecast 10%"]
+    # kw_wide_steps under 10 kW: still the next whole kW (8.8 with 90%), a line every kW
+    assert out["wide"]["kwMax"] == 9 and out["wide"]["kwStep"] == 1
     # Solar off: drawn over the forecast's areas, under the solar line
     order = out["offOrder"]
     assert order.index("off") > order.index("Forecast 10%") and order.index("off") < order.index("Solar")
@@ -222,6 +256,7 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert stub["show_tomorrow"] is False and stub["show_solar_off"] is False and stub["line_forecast90"] is False
     assert stub["show_actual"] and stub["show_left10"] and stub["line_forecast10"] and stub["show_now"]
     assert stub["shade_forecast"] is True
+    assert stub["grey_forecast"] is False and stub["kw_wide_steps"] is False
     assert stub["default_range"] == "today" and stub["chart_height"] == 300 and "type" not in stub
     assert opts["active"] == ["24h"] and opts["height"] == "360px"
 
