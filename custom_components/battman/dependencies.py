@@ -1,7 +1,7 @@
 """Check the other things Battman's dashboard needs are installed.
 
-An integration can't install HACS cards for you, so Battman checks at startup and
-raises a Repair naming anything missing. The full list lives in DEPENDENCIES.md.
+An integration can't install Marketplace cards for you, so Battman checks at startup and
+raises a Repair naming anything missing. The list a new user follows is in the README's Install section.
 """
 
 from __future__ import annotations

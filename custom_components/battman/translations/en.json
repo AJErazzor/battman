@@ -81,7 +81,7 @@
     },
     "integration_too_old": {
       "title": "An integration Battman uses needs updating",
-      "description": "Battman uses entity names that only exist from these versions on:\n\n{old}\n\nUpdate it in HACS, then restart Home Assistant. (If its entities were created by an older version, they may still have older names: Battman's missing-entities Repair names any it can't find.)"
+      "description": "Battman uses entity names that only exist from these versions on:\n\n{old}\n\nUpdate it in the Marketplace, then restart Home Assistant. (If its entities were created by an older version, they may still have older names: Battman's missing-entities Repair names any it can't find.)"
     },
     "missing_entities": {
       "title": "Battman can't find entities it uses",
@@ -89,7 +89,7 @@
     },
     "opennem_missing": {
       "title": "Battman's NEM mix card needs OpenNEM",
-      "description": "The NEM mix card on the Power view (SA Generation Mix and SA Demand Mix) shows where your region's power comes from and goes. Its figures come from the **OpenNEM** integration, which isn't installed, so the card is empty.\n\nTo fill it: HACS → search **OpenNEM** → Download, restart Home Assistant, then Settings → Devices & services → Add integration → OpenNEM and pick your region. Battman finds it by itself.\n\nDon't want it? OpenNEM is optional and nothing else in Battman uses it: press **Ignore** here and remove the NEM mix card from your dashboard."
+      "description": "The NEM mix card on the Power view (SA Generation Mix and SA Demand Mix) shows where your region's power comes from and goes. Its figures come from the **OpenNEM** integration, which isn't installed, so the card is empty.\n\nTo fill it: Marketplace → search **OpenNEM** → Download, restart Home Assistant, then Settings → Devices & services → Add integration → OpenNEM and pick your region. Battman finds it by itself.\n\nDon't want it? OpenNEM is optional and nothing else in Battman uses it: press **Ignore** here and remove the NEM mix card from your dashboard."
     },
     "opennem_choose": {
       "title": "Pick your OpenNEM region",
@@ -101,7 +101,7 @@
     },
     "missing_dependencies": {
       "title": "Battman needs other dashboard cards",
-      "description": "Battman's dashboard uses things that aren't installed. Install them with HACS (under Frontend), then restart Home Assistant and refresh your browser:\n\n{missing}\n\nThe full list is in DEPENDENCIES.md in the Battman repository."
+      "description": "Battman's dashboard uses things that aren't installed. Install them from the Marketplace, then restart Home Assistant and refresh your browser:\n\n{missing}\n\nThe full list is in DEPENDENCIES.md in the Battman repository."
     },
     "restart_required": {
       "title": "Restart to finish updating Battman",

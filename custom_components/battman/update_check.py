@@ -1,6 +1,6 @@
 """Tell you when Battman has been updated and HA needs a restart.
 
-HACS writes the new files, but the old code keeps running until HA restarts.
+The Marketplace writes the new files, but the old code keeps running until HA restarts.
 Every few minutes Battman compares the version on disk with the one it started
 with; when they differ it raises a Repair with a Restart button.
 """

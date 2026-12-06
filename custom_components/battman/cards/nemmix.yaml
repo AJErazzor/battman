@@ -90,7 +90,7 @@ cards:
       type: markdown
       content: >-
         {% if states.sensor.battman_nem_wind is none %}<span style="color:var(--battman-darkred);font-weight:700">NEM
-        mix needs the OpenNEM integration: install it from HACS and add it for your region
+        mix needs the OpenNEM integration: install it from the Marketplace and add it for your region
         (Settings → Repairs has the steps).</span>{% else %}{% set gone = ['sensor.battman_nem_wind', 'sensor.battman_nem_rooftop_solar', 'sensor.battman_nem_utility_solar', 'sensor.battman_nem_imports', 'sensor.battman_nem_battery', 'sensor.battman_nem_gas_ccgt', 'sensor.battman_nem_gas_ocgt', 'sensor.battman_nem_distillate', 'sensor.battman_nem_gas_steam', 'sensor.battman_nem_gas_recip', 'sensor.battman_nem_exports', 'sensor.battman_nem_battery_charging', 'sensor.battman_nem_total_supply', 'sensor.battman_nem_consumers'] | select('is_state', ['unknown', 'unavailable']) | list
         %}<span style="color:var(--battman-darkred);font-weight:700">NEM mix: no value from
         {{ gone | join(', ') }}{% set p = state_attr(gone[0], 'problem') if gone else none

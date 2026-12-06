@@ -6,16 +6,43 @@ Battman controls a Sigenergy battery from Amber prices and a Solcast solar forec
 engine (as Home Assistant blueprints and packages you can open and trace), a dashboard (Power,
 Curvy, Pricy, Finances, Settings, Log, Theme), its cards and themes.
 
-## Install (HACS)
+## Install
 
 Battman needs **Home Assistant 2026.11 or later**. (On 2026.10 the popups come up without the theme's colours: HA starts the tap event above the themed view.)
 
-Before you start, have these in place (the full list, and why: [DEPENDENCIES.md](DEPENDENCIES.md)):
+Battman can't install other things for you. Set these up first, in this order; this is the one list
+of everything Battman needs. ([DEPENDENCIES.md](DEPENDENCIES.md) says what each is used for and
+what happens without it.) Battman checks at startup and raises a **Repair** naming anything missing.
 
-- The integrations it reads: Sigenergy (Sigenergy-Local-Modbus), Amber, Solcast, and optionally OpenNEM.
-- The HACS cards it draws with (button-card, card-mod, modern-circular-gauge).
-- These lines in `configuration.yaml` (Battman writes its engine and themes into these folders; a
-  Repair tells you if a line is missing):
+**Integrations** (from the Marketplace, HA's community store, unless it says otherwise):
+
+1. **Sigenergy**: [Sigenergy-Local-Modbus](https://github.com/TypQxQ/Sigenergy-Local-Modbus),
+   v1.1.0 or newer (2.x works). Then enable the sensors it ships disabled (Settings → Entities →
+   search → Enable): **Available Max Active Power**, **Sigen PV Power** and **PV Power**, and also
+   **Third-Party PV Power** if you have a third-party solar inverter.
+2. **Solcast**: [Solcast PV Forecast](https://github.com/BJReplay/ha-solcast-solar).
+3. **Amber prices**, through MQTT:
+   - **MQTT**: HA's own integration (Settings → Devices & services → Add integration → MQTT), with a
+     broker such as the Mosquitto broker app.
+   - **amber2mqtt**: the Amber2MQTT app (Settings → Apps → ⋮ → Repositories → add
+     `https://github.com/cabberley/amber2mqtt-addon`, then install Amber2MQTT and give it your Amber
+     API key). Battman reads its sensors by name (`sensor.amber_5min_current_general_price`, …), so
+     HA's built-in Amber Electric integration won't do instead.
+4. *Optional*: **OpenNEM**: [sensor.opennem](https://github.com/bacco007/sensor.opennem), for the NEM
+   mix card on the Power view.
+5. *Optional*: the **HA Companion app** on your iPhone, for the Live Activity.
+
+**Dashboard cards** (from the Marketplace, as Dashboard / Frontend):
+
+- [button-card](https://github.com/custom-cards/button-card)
+- [card-mod](https://github.com/thomasloven/lovelace-card-mod)
+- [modern-circular-gauge](https://github.com/selvalt7/modern-circular-gauge)
+
+Nothing else: Battman's other cards draw themselves, and it ships its own copy of Chart.js.
+
+**`configuration.yaml`**: Battman writes its engine and themes into these folders (a Repair tells
+you if a line is missing). `automations.yaml` and `scripts.yaml` must stay included, as they are in a
+new HA install.
 
 ```yaml
 homeassistant:
@@ -24,22 +51,17 @@ frontend:
   themes: !include_dir_merge_named themes
 ```
 
-Then:
+Then install Battman:
 
-1. HACS → ⋮ → **Custom repositories** → add `https://github.com/AJErazzor/battman`, category **Integration**.
-2. Install **Battman**, then restart Home Assistant.
+1. Marketplace → ⋮ → **Custom repositories** → add `https://github.com/AJErazzor/battman`, type **Integration**.
+2. Download **Battman**, then restart Home Assistant.
 3. Settings → Devices & services → **Add integration** → Battman.
 
 ## Themes
 
 Battman installs its themes (Battman Coffee, Battman OG, Battman Abyss, …) into
-`config/themes/battman/` and reloads themes automatically. Your `configuration.yaml`
-needs:
-
-```yaml
-frontend:
-  themes: !include_dir_merge_named themes
-```
+`config/themes/battman/` and reloads themes automatically (with the `frontend: themes:` line from
+[Install](#install)).
 
 The shipped themes in that folder belong to Battman and are replaced on every
 update, so don't edit them.
@@ -176,11 +198,6 @@ uses them by name, and a Repair names any Sigen, Amber or Solcast entity that's 
 [DEPENDENCIES.md](DEPENDENCIES.md)). Battman's **Configure** screen only has the OpenNEM region,
 when OpenNEM has several.
 
-## Dependencies
-
-Battman's dashboard needs some HACS cards (button-card, card-mod, and a few more).
-See [DEPENDENCIES.md](DEPENDENCIES.md). Battman raises a Repair if any are missing.
-
 ## Removing Battman
 
 Deleting the Battman integration takes away what Battman wrote: its engine and Live Activity
@@ -191,7 +208,7 @@ dashboard. A notification lists what was removed.
 
 ## Updating
 
-New versions appear in Home Assistant under **Settings → Updates** once HACS sees a new GitHub Release. Install the update, then restart Home Assistant.
+New versions appear in Home Assistant under **Settings → Updates** once the Marketplace sees a new GitHub Release. Install the update, then restart Home Assistant.
 
 If you forget the restart, Battman notices within 5 minutes and raises a
 **Repair** ("Restart to finish updating Battman") with a Restart button.
