@@ -9,8 +9,8 @@ const http = require("http");
 (async () => {
   const www = process.argv[2];
   // the theme colours the card reads (a Battman theme's names)
-  const themeVars = ["orange", "amber", "sky", "green", "text-muted", "pink-border-soft", "amber-border-soft",
-    "amber-border-strong", "amber-wash", "orange-soft-bg", "orange-border-strong"]
+  const themeVars = ["orange", "amber", "sky", "green", "text-muted", "pink-border-soft", "amber-border-light",
+    "sky-border-light", "border-neutral", "text-dim", "red", "amber-wash", "orange-soft-bg", "orange-border-strong"]
     .map((n, i) => `--battman-${n}:#${(0x203040 + i * 0x101010).toString(16)}`).join(";");
   const page = `<!doctype html><html><head><style>
 :root{${themeVars};--divider-color:#333;--secondary-text-color:#aaa;--primary-text-color:#eee;--card-background-color:#1e1e2e}
@@ -72,6 +72,9 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
   const p = await browser.newPage({ viewport: { width: 440, height: 900 }, timezoneId: "Australia/Adelaide" });
   const errors = [];
   p.on("pageerror", (e) => errors.push(e.message));
+  // the clock is pinned to an afternoon (Sun 6 Dec 2026, 14:07 in Adelaide), so the solar history up to
+  // "now" includes the 12:00-13:00 panels-off hour whatever time of day the tests run
+  await p.clock.setFixedTime(new Date("2026-12-06T03:37:00Z"));
   const url = `http://127.0.0.1:${server.address().port}/index.html`;
   const waitChart = () => p.waitForFunction(() => window.el && window.Chart && window.Chart.getChart(window.el.shadowRoot.getElementById("c")),
     null, { timeout: 10000 });
@@ -85,6 +88,9 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
     const c = Chart.getChart(r.getElementById("c"));
     const stats = (id) => [...r.getElementById(id).querySelectorAll(".stat")]
       .map((s) => s.querySelector(".n").textContent + "=" + s.querySelector(".v").textContent);
+    // each header number's colour: the theme variable it's drawn in
+    const statColours = (id) => [...r.getElementById(id).querySelectorAll(".stat")]
+      .map((s) => s.querySelector(".n").textContent + "=" + s.querySelector(".v").style.color.replace(/^var\((.*)\)$/, "$1"));
     const ds = c ? c.data.datasets : [];
     const at = (label, hour) => {
       const d = ds.find((x) => x.label === label);
@@ -94,7 +100,7 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
     };
     return {
       title: r.getElementById("titleEl").textContent,
-      today: stats("today"), tomorrow: stats("tomorrow"),
+      today: stats("today"), tomorrow: stats("tomorrow"), todayColours: statColours("today"),
       tomorrowShown: r.getElementById("tmrwLabel").style.display !== "none",
       active: [...r.querySelectorAll(".pill.active")].map((b) => b.textContent),
       labels: ds.map((d) => d.label),
@@ -102,9 +108,11 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
       dashed: ds.filter((d) => d.borderDash && d.borderDash.length).map((d) => d.label),
       colours: Object.fromEntries(ds.map((d) => [d.label, d.borderColor])),
       forecastFill: (ds.find((d) => d.label === "Forecast") || {}).fill,
-      shaded: ds.filter((d) => d.fill === "origin" && d.borderWidth === 0).map((d) => d.label),
+      shaded: ds.filter((d) => d.fill !== false && d.fill !== undefined && d.borderWidth === 0).map((d) => d.label),
       solarAt9: at("Solar", 9), solarAt1230: at("Solar", 12.5), forecastAt13: at("Forecast", 13),
       axes: c ? Object.keys(c.options.scales).sort() : [], kwMax: c ? c.scales.kw.max : null,
+      kwStep: c ? c.options.scales.kw.ticks.stepSize : null,
+      verticalGrid: c ? c.options.scales.x.grid.drawOnChartArea !== false : null,
       xMin: c ? c.scales.x.min : null, xMax: c ? c.scales.x.max : null,
       saved: JSON.parse(localStorage.getItem("battman.solarForecastChart")),
       msg: r.getElementById("msg").style.display === "none" ? "" : r.getElementById("msg").textContent,
@@ -127,9 +135,14 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
   // the tooltip lists every shown line at that moment
   const box = await p.evaluate(() => { const b = el.shadowRoot.getElementById("c").getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; });
   await p.mouse.move(box.x + box.w * 0.2, box.y + box.h * 0.5);
+  // Chart.js builds the tooltip on its next frame: wait for it
+  await p.waitForFunction(() => Chart.getChart(el.shadowRoot.getElementById("c")).tooltip.body, null, { timeout: 5000 });
   out.tooltip = await p.evaluate(() => {
-    const t = Chart.getChart(el.shadowRoot.getElementById("c")).tooltip;
-    return { title: t.title, lines: t.body.map((b) => b.lines.join(" ")) };
+    const c = Chart.getChart(el.shadowRoot.getElementById("c"));
+    const t = c.tooltip;
+    // pinned to the top of the chart, beside the red scrub line
+    return { title: t.title, lines: t.body.map((b) => b.lines.join(" ")), position: c.options.plugins.tooltip.position,
+      nearTop: t.caretY === c.chartArea.top + 4, scrub: c.config.plugins.some((pl) => pl.id === "battmanScrub") };
   });
 
   // a new page on this device: the range and the hidden line come back
@@ -151,6 +164,16 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
   await waitChart();
   await p.waitForTimeout(200);
   out.options = await info();
+  // grey_forecast: the forecasts in greys, both areas from 0; the Actual number keeps solar's colour
+  await p.evaluate(() => make({ grey_forecast: true }));
+  await waitChart();
+  await p.waitForTimeout(200);
+  out.grey = await info();
+  // kw_wide_steps: the chart's peak is under 10 kW, so still a line every kW
+  await p.evaluate(() => make({ kw_wide_steps: true, line_forecast90: true }));
+  await waitChart();
+  await p.waitForTimeout(200);
+  out.wide = await info();
   // where the Solar off shading is drawn: over the forecast's areas, under the solar line
   await p.evaluate(() => make({ show_solar_off: true }));
   await waitChart();

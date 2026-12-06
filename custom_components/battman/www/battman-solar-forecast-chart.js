@@ -10,8 +10,8 @@
 
 import { BattmanCardBase, SIGEN, battmanDefine, battmanPicker, cssVar, esc, loadChartJs, missingThemeVars } from "./battman-card-base.js";
 import {
-  DEFAULT_RANGE, RANGES, SERIES,
-  dayStart, forecastOnGrid, forecastPoints, grid, historyOnGrid, kwAxisMax, num, rangeWindow, solarOffBlocks, tzOffsetMs,
+  DEFAULT_RANGE, RANGES, SERIES, STEP_MS,
+  dayStart, forecastOnGrid, forecastPoints, grid, historyOnGrid, kwAxisMax, kwAxisStep, num, rangeWindow, solarOffBlocks, tzOffsetMs,
 } from "./battman-solar-forecast-data.js";
 
 const SAVE_KEY = "battman.solarForecastChart";
@@ -43,6 +43,8 @@ const DEFAULTS = {
   line_forecast10: true,
   line_forecast90: false,
   shade_forecast: true,        // the forecast and its 10% as shaded areas (no outline); off: as lines
+  grey_forecast: false,        // the forecasts in greys (header and chart); off: each in its own colour
+  kw_wide_steps: false,        // the kW axis in 2 kW steps past 10 kW (5 past 20); off: a line at every kW
   show_solar_off: false,
   show_now: true,
   // entities (Sigen's and Solcast's own names; change them for other hardware)
@@ -56,39 +58,45 @@ const CONFIG_KEYS = ["type", "grid_options", "view_layout", "visibility", ...Obj
 
 // ---- the header numbers ----
 // option: its show_ key; entity: the option naming its sensor; attr: an attribute instead of the state.
+// line: the chart line it goes with, whose colour it takes (so a number and its line or area match).
 const TODAY_STATS = [
-  { option: "show_actual", label: "Actual", entity: "solar_today", colour: "--battman-orange" },
-  { option: "show_forecast", label: "Forecast", entity: "forecast_today", colour: "--battman-amber" },
-  { option: "show_forecast10", label: "Forecast 10%", entity: "forecast_today", attr: "estimate10", colour: "--battman-text-muted" },
-  { option: "show_forecast90", label: "Forecast 90%", entity: "forecast_today", attr: "estimate90", colour: "--battman-text-muted" },
-  { option: "show_left", label: "Left", entity: "forecast_remaining", colour: "--battman-sky" },
-  { option: "show_left10", label: "Left 10%", entity: "forecast_remaining", attr: "estimate10", colour: "--battman-text-muted" },
-  { option: "show_left90", label: "Left 90%", entity: "forecast_remaining", attr: "estimate90", colour: "--battman-text-muted" },
+  { option: "show_actual", label: "Actual", entity: "solar_today", line: "solar" },
+  { option: "show_forecast", label: "Forecast", entity: "forecast_today", line: "forecast" },
+  { option: "show_forecast10", label: "Forecast 10%", entity: "forecast_today", attr: "estimate10", line: "forecast10" },
+  { option: "show_forecast90", label: "Forecast 90%", entity: "forecast_today", attr: "estimate90", line: "forecast90" },
+  { option: "show_left", label: "Left", entity: "forecast_remaining", line: "forecast" },
+  { option: "show_left10", label: "Left 10%", entity: "forecast_remaining", attr: "estimate10", line: "forecast10" },
+  { option: "show_left90", label: "Left 90%", entity: "forecast_remaining", attr: "estimate90", line: "forecast90" },
 ];
 const TOMORROW_STATS = [
-  { option: "show_tomorrow", label: "Forecast", entity: "forecast_tomorrow", colour: "--battman-amber" },
-  { option: "show_tomorrow10", label: "10%", entity: "forecast_tomorrow", attr: "estimate10", colour: "--battman-text-muted" },
-  { option: "show_tomorrow90", label: "90%", entity: "forecast_tomorrow", attr: "estimate90", colour: "--battman-text-muted" },
+  { option: "show_tomorrow", label: "Forecast", entity: "forecast_tomorrow", line: "forecast" },
+  { option: "show_tomorrow10", label: "10%", entity: "forecast_tomorrow", attr: "estimate10", line: "forecast10" },
+  { option: "show_tomorrow90", label: "90%", entity: "forecast_tomorrow", attr: "estimate90", line: "forecast90" },
 ];
+// grey_forecast: the forecast numbers in this grey (Actual keeps solar's colour)
+const GREY_TEXT = "--battman-text-muted";
 
 // ---- the lines: their option, sensor and theme colour ----
 const LINE = {
   solar: { option: "line_solar", entity: "solar_power", colour: "--battman-orange", width: 2 },
-  // shade: its area's colour when shade_forecast is on. Both in the forecast's gold, layered: the 10%
-  // area sits inside the forecast's, so it shows stronger, and the strip between them is the gap.
-  // fill: the forecast's faint wash when it's drawn as a line.
-  forecast: { option: "line_forecast", colour: "--battman-amber-border-strong", fill: "--battman-amber-wash",
-    shade: "--battman-amber-wash", width: 1 },
-  forecast10: { option: "line_forecast10", colour: "--battman-sky", shade: "--battman-amber-border-soft", width: 1.5 },
+  // colour: the line, and its header numbers. fill: the faint wash under the forecast when it's a line.
+  // shade: its area when shade_forecast is on. The 10% area runs from 0 up to the 10% line in sky; the
+  // forecast's area is the band above it, from the 10% line up to the forecast, in amber (no overlap, so
+  // no muddy mix). greyShade: the area with grey_forecast on; both from 0, the 10%'s lighter grey drawn over the forecast's.
+  forecast: { option: "line_forecast", colour: "--battman-amber", fill: "--battman-amber-wash",
+    shade: "--battman-amber-border-light", greyShade: "--battman-border-neutral", width: 1.5 },
+  forecast10: { option: "line_forecast10", colour: "--battman-sky",
+    shade: "--battman-sky-border-light", greyShade: "--battman-text-dim", width: 1.5 },
   // the theme's green, so 10% and 90% are easy to tell apart (teal is too close to sky)
   forecast90: { option: "line_forecast90", colour: "--battman-green", width: 1.5 },
 };
+const GRID_LINE = "--battman-text-dim";         // the dotted kW lines across the chart
+const SCRUB_LINE = "--battman-red";             // the finger / mouse scrub line, as on the log's charts
 const OFF_ID = "solar_off";                     // the shading's legend entry
 const OFF_COLOUR = "--battman-pink-border-soft";
 const THEME_VARS = [...new Set([
-  ...TODAY_STATS.map((s) => s.colour),
-  ...Object.values(LINE).flatMap((l) => [l.colour, l.fill, l.shade].filter(Boolean)),
-  OFF_COLOUR, "--battman-text-muted",
+  ...Object.values(LINE).flatMap((l) => [l.colour, l.fill, l.shade, l.greyShade].filter(Boolean)),
+  OFF_COLOUR, GREY_TEXT, GRID_LINE, SCRUB_LINE, "--battman-text-muted",
 ])];
 
 // hours between time labels, per range (7d: one a day, at midnight)
@@ -123,6 +131,8 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
           bool("line_solar", "Solar power"),
           bool("line_forecast", "Forecast"), bool("line_forecast10", "Forecast 10%"), bool("line_forecast90", "Forecast 90%"),
           bool("shade_forecast", "Shade the forecast and 10%"),
+          bool("grey_forecast", "Forecasts in grey"),
+          bool("kw_wide_steps", "Wider kW steps above 10 kW"),
           bool("show_solar_off", "Solar off shading"), bool("show_now", "Now marker")] },
         { name: "chart_height", label: "Chart height (px)", selector: { number: { min: 150, max: 800, step: 10, mode: "box" } } }] },
       { name: "", type: "expandable", title: "Entities", schema: [
@@ -166,7 +176,9 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       -webkit-tap-highlight-color: transparent; transition: background .12s ease, border-color .12s ease, color .12s ease; }
     .pill:hover { color: var(--primary-text-color); }
     .pill.active { background: var(--battman-orange-soft-bg); border-color: var(--battman-orange-border-strong); color: var(--battman-orange); }
-    .chartWrap { position: relative; }
+    /* pan-y: a sideways finger drag scrubs the chart (the red line and the tooltip follow it); up and
+       down still scrolls the page */
+    .chartWrap { position: relative; touch-action: pan-y; }
     .msg { padding: 24px; text-align: center; color: var(--secondary-text-color); font-size: 14px; }
   `;
   static html = `
@@ -209,11 +221,12 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
     // ---- colours, all from the theme ----
     function readColors() {
       const c = (v) => cssVar(card, v);
-      COL = { grid: c("--divider-color"), muted: c("--battman-text-muted"), text: c("--primary-text-color"), off: c(OFF_COLOUR) };
+      COL = { grid: c("--divider-color"), scrub: c(SCRUB_LINE), cardBg: c("--card-background-color"), gridLine: c(GRID_LINE), muted: c("--battman-text-muted"), text: c("--primary-text-color"), off: c(OFF_COLOUR) };
       for (const id in LINE) {
         COL[id] = c(LINE[id].colour);
         if (LINE[id].fill) COL[id + "_fill"] = c(LINE[id].fill);
         if (LINE[id].shade) COL[id + "_shade"] = c(LINE[id].shade);
+        if (LINE[id].greyShade) COL[id + "_grey"] = c(LINE[id].greyShade);
       }
       const ff = c("--primary-font-family");
       if (ff && Chart) Chart.defaults.font.family = ff;
@@ -240,8 +253,10 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
         .filter((s) => O[s.option])
         .map((s) => {
           const v = reading(O[s.entity], s.attr);
+          // the colour of its line; in grey_forecast, the forecasts in grey
+          const colour = O.grey_forecast && s.line !== "solar" ? GREY_TEXT : LINE[s.line].colour;
           return `<div class="stat">
-              <div class="v" style="color:var(${s.colour})">${v === null ? "–" : v.toFixed(1)}</div>
+              <div class="v" style="color:var(${colour})">${v === null ? "–" : v.toFixed(1)}</div>
               <div class="n">${esc(s.label)}</div>
             </div>`;
         })
@@ -340,7 +355,7 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
     }
     const tickLabel = (ms) => (rangeId === "7d" ? fmtDay.format(ms) : fmtHM.format(ms).replace(/\s/g, " ").toLowerCase());
 
-    // ---- the chart's own drawing: the solar-off shading and the Now marker ----
+    // ---- the chart's own drawing: the kW lines, the solar-off shading and the Now marker ----
     let offBlocks = [];
     // drawn over the forecast's shading but under the solar line: just before solar is drawn (or after
     // everything, when the solar line is hidden or off)
@@ -360,13 +375,40 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       }
       ctx.restore();
     }
+    // A dotted line across the chart at each kW number. Like the solar-off shading: over the forecast's
+    // shading (so they show through it), under the solar line.
+    let gridDrawn = false;
+    function drawGrid(ch) {
+      if (gridDrawn) return;
+      gridDrawn = true;
+      const ys = ch.scales.kw;
+      const { left, right } = ch.chartArea;
+      const ctx = ch.ctx;
+      ctx.save();
+      ctx.strokeStyle = COL.gridLine;
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 3]);   // dotted
+      for (const tick of ys.ticks) {
+        const y = Math.round(ys.getPixelForValue(tick.value)) + 0.5;   // on a whole pixel: crisp
+        ctx.beginPath();
+        ctx.moveTo(left, y);
+        ctx.lineTo(right, y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
     const solarOffPlugin = {
       id: "battmanSolarOff",
-      beforeDatasetsDraw() { offDrawn = false; },
+      beforeDatasetsDraw() { offDrawn = false; gridDrawn = false; },
       beforeDatasetDraw(ch, args) {
-        if (ch.data.datasets[args.index].sid === "solar") drawOff(ch);
+        if (ch.data.datasets[args.index].sid !== "solar") return;
+        drawOff(ch);
+        drawGrid(ch);
       },
-      afterDatasetsDraw(ch) { drawOff(ch); },
+      afterDatasetsDraw(ch) {
+        drawOff(ch);
+        drawGrid(ch);
+      },
     };
     const nowPlugin = {
       id: "battmanNow",
@@ -379,20 +421,107 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
         const { top, bottom } = ch.chartArea;
         const ctx = ch.ctx;
         ctx.save();
-        ctx.strokeStyle = COL.muted;
+        // in solar's colour (the Actual number's), so it reads as "solar so far ends here"
+        ctx.strokeStyle = COL.solar;
+        ctx.lineWidth = 1.5;
         ctx.setLineDash([2, 3]);   // dotted
         ctx.beginPath();
         ctx.moveTo(x, top);
         ctx.lineTo(x, bottom);
         ctx.stroke();
         ctx.setLineDash([]);
-        ctx.fillStyle = COL.text;
-        ctx.font = `11px ${Chart.defaults.font.family}`;
-        ctx.textAlign = "right";
-        ctx.fillText("Now", x - 4, top + 10);
+        // the "Now" label: a box in solar's colour near the line's top, the word in the card's background
+        // colour, reading normally. It sits against the left of the line (the right, early in the morning).
+        // If a line or shaded area reaches up into that spot, the box slides sideways at the same height to
+        // the nearest clear sky, and a solid line joins it back to the Now line.
+        ctx.font = `600 11px ${Chart.defaults.font.family}`;
+        const w = ctx.measureText("Now").width + 12;
+        const h = 17;
+        const by = top + 6;
+        const { left: aL, right: aR } = ch.chartArea;
+        const ys = ch.scales.kw;
+        // is the box clear of every line and area showing, if its left edge is at bx?
+        const clear = (bx) => {
+          const t0 = xs.getValueForPixel(bx) - STEP_MS;
+          const t1 = xs.getValueForPixel(bx + w) + STEP_MS;
+          return ch.data.datasets.every((d, k) => !ch.isDatasetVisible(k) || d.data.every((pt) =>
+            pt.y === null || pt.x < t0 || pt.x > t1 || ys.getPixelForValue(pt.y) > by + h + 2));
+        };
+        const fits = (bx) => bx >= aL + 2 && bx + w <= aR - 2;
+        const home = fits(x - w) ? x - w : x;          // against the line: its left, or its right
+        let bx = home;
+        if (!clear(home)) {
+          // look outwards, a few pixels at a time, both ways; the nearest clear spot wins
+          for (let step = 4; step < aR - aL; step += 4) {
+            const l = x - w - step;
+            const r = x + step;
+            if (fits(l) && clear(l)) { bx = l; break; }
+            if (fits(r) && clear(r)) { bx = r; break; }
+          }
+        }
+        const flush = bx === home;
+        ctx.fillStyle = COL.solar;
+        if (!flush) {
+          // the solid line from the box's near side to the Now line
+          ctx.strokeStyle = COL.solar;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(bx < x ? bx + w : bx, by + h / 2);
+          ctx.lineTo(x, by + h / 2);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        // square on the side touching the Now line; rounded elsewhere
+        ctx.roundRect(bx, by, w, h, !flush ? 4 : bx < x ? [4, 0, 0, 4] : [0, 4, 4, 0]);
+        ctx.fill();
+        ctx.fillStyle = COL.cardBg;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("Now", bx + w / 2, by + h / 2 + 0.5);
+        ctx.restore();
+
         ctx.restore();
       },
     };
+
+    // The scrub line: a red line at the moment the tooltip is showing (where a finger or the mouse is),
+    // like the log's charts. Drawn last, over everything; a thin ring in the card's colour keeps it clear
+    // of the lines it crosses.
+    const scrubPlugin = {
+      id: "battmanScrub",
+      afterDatasetsDraw(ch) {
+        const tip = ch.tooltip;
+        const act = tip && tip.opacity > 0 ? tip.getActiveElements() : [];
+        if (!act.length) return;
+        const x = Math.round(act[0].element.x) + 0.5;
+        const { top, bottom } = ch.chartArea;
+        const ctx = ch.ctx;
+        ctx.save();
+        ctx.strokeStyle = COL.cardBg;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x, top);
+        ctx.lineTo(x, bottom);
+        ctx.stroke();
+        ctx.strokeStyle = COL.scrub;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      },
+    };
+
+    // The tooltip's place: at the top of the chart, beside the scrub line: on its right, or on its left
+    // when there isn't room on the right.
+    function registerTooltipPlace() {
+      if (Chart.Tooltip.positioners.battmanTop) return;
+      Chart.Tooltip.positioners.battmanTop = function (items) {
+        if (!items.length) return false;
+        const x = items[0].element.x;
+        const { top, right } = this.chart.chartArea;
+        const onRight = x + 8 + (this.width || 160) <= right;
+        return { x: onRight ? x + 8 : x - 8, y: top + 4, xAlign: onRight ? "left" : "right", yAlign: "top" };
+      };
+    }
 
     // ---- the lines' data on the 5-minute grid ----
     function buildSeries(win, now) {
@@ -423,25 +552,42 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
           tension: 0.3, cubicInterpolationMode: "monotone",
         };
         if (O.shade_forecast && L.shade) {
-          // a shaded area with no outline (its legend box is the area's colour)
+          // a shaded area with no outline (its legend box is the area's colour); where it fills down to
+          // is set by setFills
+          const shade = O.grey_forecast ? COL[sd.id + "_grey"] : COL[sd.id + "_shade"];
           ds.fill = "origin";
-          ds.backgroundColor = COL[sd.id + "_shade"];
-          ds.borderColor = COL[sd.id + "_shade"];
+          ds.backgroundColor = shade;
+          ds.borderColor = shade;
           ds.borderWidth = 0;
         } else if (L.fill) {
           ds.fill = "origin";                      // the forecast as a line: a faint area under it
           ds.backgroundColor = COL[sd.id + "_fill"];
         }
+        if (O.grey_forecast && !(O.shade_forecast && L.shade) && sd.id !== "solar") {
+          ds.borderColor = COL.muted;              // grey_forecast, drawn as lines: grey lines
+          ds.backgroundColor = ds.fill ? ds.backgroundColor : COL.muted;
+        }
         // solar on top; the forecasts behind it, the forecast's area behind its 10%
         ds.order = sd.id === "forecast" ? 6 : sd.id.startsWith("forecast") ? 5 : 1;
         return ds;
       });
+      setFills(out);
       if (O.show_solar_off) {
         // the shading's legend entry: no points, a thick bar in the shading's colour
         out.push({ label: "Solar off", sid: OFF_ID, hidden: hidden.has(OFF_ID), yAxisID: "kw", data: [],
           borderColor: COL.off, backgroundColor: COL.off, borderWidth: 8, pointRadius: 0 });
       }
       return out;
+    }
+
+    // Where the forecast's shaded area fills down to: the 10% line when its area is showing (a band
+    // between the two, in colour), otherwise 0. In grey, both fill from 0 and layer.
+    function setFills(list) {
+      const f = list.find((d) => d.sid === "forecast");
+      if (!f || !O.shade_forecast) return;
+      const i10 = list.findIndex((d) => d.sid === "forecast10");
+      const banded = !O.grey_forecast && i10 >= 0 && !hidden.has("forecast10");
+      f.fill = banded ? i10 : "origin";
     }
 
     // ---- draw: the header, then the chart ----
@@ -463,7 +609,10 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       $("wrap").style.height = `${Number(O.chart_height) || DEFAULTS.chart_height}px`;
 
       const stepMs = TICK_H[rangeId] * 3600 * 1000;
-      const kwTop = kwAxisMax(S.data);
+      // the kW axis is fitted to the lines that can be seen (switched on, not tapped off)
+      const visibleIds = () => shownLines.map((sd) => sd.id).filter((id) => !hidden.has(id));
+      const kwTop = kwAxisMax(S.data, visibleIds(), O.kw_wide_steps);
+      registerTooltipPlace();
       const cfg = {
         type: "line",
         data: { datasets: datasets(S) },
@@ -481,14 +630,31 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
                 if (hidden.has(ds.sid)) hidden.delete(ds.sid); else hidden.add(ds.sid);
                 ds.hidden = hidden.has(ds.sid);
                 save();
+                // refit the kW axis to what is still showing, and the forecast's area to the 10%'s
+                const top = kwAxisMax(S.data, visibleIds(), O.kw_wide_steps);
+                legend.chart.options.scales.kw.max = top;
+                legend.chart.options.scales.kw.ticks.stepSize = kwAxisStep(top, O.kw_wide_steps);
+                setFills(legend.chart.data.datasets);
                 legend.chart.update("none");
               },
             },
             tooltip: {
+              // pinned to the top of the chart beside the red scrub line, clear of the finger
+              position: "battmanTop",
+              backgroundColor: COL.cardBg,
+              borderColor: COL.grid,
+              borderWidth: 1,
+              titleColor: COL.text,
+              bodyColor: COL.text,
+              padding: 8,
+              boxPadding: 4,
+              caretSize: 0,
               filter: (it) => it.dataset.sid !== OFF_ID && it.parsed.y !== null && it.parsed.y !== undefined,
               callbacks: {
                 title: (items) => (items.length ? fmtDayHM.format(items[0].parsed.x) : ""),
                 label: (c) => " " + c.dataset.label + ": " + c.parsed.y.toFixed(2) + " kW",
+                // each line's own colour (not its faint shading)
+                labelColor: (c) => ({ borderColor: COL[c.dataset.sid], backgroundColor: COL[c.dataset.sid], borderRadius: 2 }),
               },
             },
           },
@@ -508,17 +674,21 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
                 axis.ticks = ticks;
               },
               ticks: { color: COL.muted, maxRotation: 0, autoSkip: true, callback: (v) => tickLabel(v) },
-              grid: { color: COL.grid },
+              grid: { color: COL.grid, drawOnChartArea: false },   // no upright lines; the tick marks stay
             },
             kw: {
               position: "left", min: 0, max: kwTop,
               title: { display: true, text: "kW", color: COL.muted },
-              ticks: { color: COL.muted },
-              grid: { color: COL.grid },
+              // a labelled line at every step (every kW, unless kw_wide_steps)
+              // (maxTicksLimit raised and autoSkip off: Chart.js would otherwise thin them out on a short chart)
+              ticks: { color: COL.muted, stepSize: kwAxisStep(kwTop, O.kw_wide_steps), maxTicksLimit: 41, autoSkip: false },
+              // the kW lines across the chart are drawn by gridPlugin (over the shading, under solar);
+              // here only the tick marks by the numbers
+              grid: { color: COL.grid, drawOnChartArea: false },
             },
           },
         },
-        plugins: [solarOffPlugin, nowPlugin],
+        plugins: [solarOffPlugin, scrubPlugin, nowPlugin],   // the Now label over the scrub line
       };
       if (chart) chart.destroy();
       chart = new Chart($("c").getContext("2d"), cfg);

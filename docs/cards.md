@@ -232,23 +232,37 @@ so its options editor shows each as it is.
   **Left**, **Left 10%** and **Left 90%**, and a **Tomorrow** row (Forecast, 10%, 90%). Each one is an
   option (`show_actual`, `show_forecast`, `show_forecast10`, `show_forecast90`, `show_left`, `show_left10`,
   `show_left90`, `show_tomorrow`, `show_tomorrow10`, `show_tomorrow90`). The 90% figures and the Tomorrow row
-  start off. With all three Tomorrow figures off, the Tomorrow row goes.
+  start off. With all three Tomorrow figures off, the Tomorrow row goes. Each number is in its line's
+  colour (Actual orange, Forecast and Left amber, 10% sky, 90% green), so you can match it to the chart.
 - **Lines**: just solar, on one kW scale: solar power, Solcast's forecast (a faint fill), its 10% and its
   90% (off to start). `line_solar`, `line_forecast`, `line_forecast10` and `line_forecast90` turn each one
   on or off; a line turned off isn't drawn at all. `shade_forecast` (on to start) draws the forecast and its
-  10% as shaded areas in the theme's amber, with no outline: the 10% area sits inside the forecast's, so
-  the lighter strip between them is the gap between the two. Turned off, they're lines. Every line is solid, each in its own theme colour:
+  10% as shaded areas, with no outline: the 10% in sky from 0 up to its line, and the forecast in amber as
+  the band from the 10% line up to the forecast (the gap between the two). Hide the 10% and the forecast's
+  area goes down to 0. Turned off, they're lines. Every line is solid, each in its own theme colour:
   solar orange, the forecast amber, 10% sky and 90% green, so no two lines look alike.
+- **Grey** (`grey_forecast`, off to start): the forecast numbers and areas in the theme's greys instead
+  (both areas from 0, the 10% lighter, over the forecast's). Actual and the solar line keep their orange.
 - **Solar off** (`show_solar_off`, off to start): shading where the panels made nothing (under 0.05 kW) while Solcast
   expected sun (over 0.5 kW), for 10 minutes or more. It goes by what the panels did, not by the battery
   mode, so it also shows an inverter that stopped by itself. It's drawn over the forecast's shading and
   under the solar line.
-- **Now** (`show_now`): a dotted line at the time now.
+- **Now** (`show_now`): a dotted line at the time now, in solar's colour, with a "Now" box at its top
+  (left of the line, or right near the left edge). If a line runs under the box, the box moves sideways
+  until it's clear and a short solid line joins it to the Now line; the chart never grows to make room.
+- **Grid**: a dotted line across the chart at each labelled kW (drawn over the shading, under solar). No
+  vertical lines.
 - **Range**: the Today (midnight to midnight), 24h (12 hours back to 12 ahead), 48h (today and tomorrow)
   and 7d (today and the next six days, from Solcast's day sensors) pills. `default_range` picks the
-  first one. The kW scale fits solar and the forecasts. `chart_height` is the chart's height in px (300).
+  first one. `chart_height` is the chart's height in px (300).
+- **kW scale**: from 0 to the next whole kW above the highest point of the lines you can see (a line turned
+  off or hidden from the legend doesn't count, and the scale refits when you tap one). A peak exactly on a
+  whole kW goes up one more, so it never sits on the top edge: 8.7 kW tops at 9, 8.0 at 9, 10.5 at 11. A
+  labelled line every kW. `kw_wide_steps` (off to start) spaces the lines wider on big systems: every 2 kW
+  past 10 kW and every 5 kW past 20, with the top rounded up the same way (10.5 tops at 12, 25 at 30).
 - Tap a name under the chart to hide or show that line (or the shading); the range and the hidden lines
-  are kept per device. Hover or tap the chart for every shown line at that moment.
+  are kept per device. Hover over, tap or slide a finger along the chart: a red line follows it, with a
+  box at the top of the chart listing every shown line at that moment.
 - **Entities**: Sigen's and Solcast's own names to start (`solar_power`, `solar_today`, `forecast_today`,
   `forecast_tomorrow`, `forecast_remaining`); change any in the card's
   options. W and Wh sensors are converted to kW and kWh. Days 3 to 7 come from the sensors named like
