@@ -24,7 +24,7 @@ what happens without it.) Battman checks at startup and raises a **Repair** nami
 3. **Amber prices**, through MQTT:
    - **MQTT**: HA's own integration (Settings → Devices & services → Add integration → MQTT), with a
      broker such as the Mosquitto broker app.
-   - **Amber2MQTT**, an app (Settings → Apps → ⋮ → Repositories → add
+   - **amber2mqtt**: the Amber2MQTT app (Settings → Apps → ⋮ → Repositories → add
      `https://github.com/cabberley/amber2mqtt-addon`, then install Amber2MQTT and give it your Amber
      API key). Battman reads its sensors by name (`sensor.amber_5min_current_general_price`, …), so
      HA's built-in Amber Electric integration won't do instead.
