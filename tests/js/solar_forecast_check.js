@@ -10,7 +10,8 @@ const http = require("http");
   const www = process.argv[2];
   // the theme colours the card reads (a Battman theme's names)
   const themeVars = ["orange", "amber", "sky", "green", "text-muted", "pink-border-soft", "amber-border-light",
-    "sky-border-light", "border-neutral", "text-dim", "red", "yellow", "amber-wash", "orange-soft-bg", "orange-border-strong"]
+    "sky-border-light", "border-neutral", "text-dim", "red", "yellow", "amber-wash", "orange-soft-bg", "orange-border-strong",
+    "green-border", "yellow-border", "red-border", "amber-border"]
     .map((n, i) => `--battman-${n}:#${(0x203040 + i * 0x101010).toString(16)}`).join(";");
   const page = `<!doctype html><html><head><style>
 :root{${themeVars};--divider-color:#333;--secondary-text-color:#aaa;--primary-text-color:#eee;--card-background-color:#1e1e2e}
@@ -163,6 +164,86 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
   await p.waitForTimeout(200);
   out.week = await info();
 
+  // ---- Bars ----
+  // what the bars show: each set's figures, colours (as the theme names they came from), the row under the header
+  const barInfo = () => p.evaluate(() => {
+    const r = el.shadowRoot;
+    const c = Chart.getChart(r.getElementById("c"));
+    const root = getComputedStyle(document.documentElement);
+    const names = ["green", "yellow", "red", "sky", "orange", "green-border", "yellow-border", "red-border", "amber-border"];
+    const nameOf = (col) => names.find((n) => root.getPropertyValue("--battman-" + n).trim() === col) || col;
+    const ds = c.data.datasets;
+    const nav = r.getElementById("pills");
+    // the figures printed at the rows' ends (hours): catch each fillText on a redraw, joined per row (by y)
+    const rowsText = {};
+    const fill = c.ctx.fillText;
+    c.ctx.fillText = function (t, x, y) {
+      if (c.options.indexAxis === "y" && y > c.chartArea.top && y < c.chartArea.bottom && x > c.chartArea.left) {
+        rowsText[Math.round(y)] = (rowsText[Math.round(y)] || "") + t;
+      }
+      return fill.apply(this, arguments);
+    };
+    c.update("none");
+    c.ctx.fillText = fill;
+    return {
+      type: c.config.type,
+      rows: c.options.indexAxis || "x",
+      seg: [...r.querySelectorAll(".seg button.on")].map((b) => b.textContent),
+      labels: c.data.labels,
+      sets: ds.map((d) => d.label),
+      legend: c.options.plugins.legend.display,
+      forecast: ds[0].data, p10: ds[1].data, actual: ds[2].data,
+      cap: [].concat(ds[0].backgroundColor).map(nameOf),
+      solid: [].concat(ds[1].backgroundColor).map(nameOf),
+      actualColour: nameOf(ds[2].backgroundColor),
+      kwhMax: c.scales.kwh.max,
+      figures: Object.keys(rowsText).map(Number).sort((a, b) => a - b).map((y) => rowsText[y]),
+      nav: nav.style.display === "none" ? "" : nav.textContent.replace(/\s+/g, " ").trim(),
+      saved: JSON.parse(localStorage.getItem("battman.solarForecastChart")),
+    };
+  });
+  // tap a bar (by its index along the bottom)
+  const tapBar = async (i) => {
+    const at = await p.evaluate((i) => {
+      const cv = el.shadowRoot.getElementById("c");
+      const b = cv.getBoundingClientRect();
+      const bar = Chart.getChart(cv).getDatasetMeta(0).data[i];
+      return { x: b.x + bar.x, y: b.y + bar.y + 5 };
+    }, i);
+    await p.mouse.click(at.x, at.y);
+    await p.waitForTimeout(300);
+  };
+  const clickIn = async (sel, text) => {
+    await p.evaluate(([sel, text]) => [...el.shadowRoot.querySelectorAll(sel)].find((b) => b.textContent === text).click(), [sel, text]);
+    await p.waitForTimeout(300);
+  };
+  // the switch: Bars, kept on this device
+  await clickIn(".seg button", "Bars");
+  out.bars = await barInfo();
+  // tap tomorrow: its hours
+  await tapBar(1);
+  out.barTomorrow = await barInfo();
+  // back, then tap today: its hours with what the panels made
+  await clickIn("#back", "← 7 days");
+  out.barBack = await barInfo();
+  await tapBar(0);
+  out.barToday = await barInfo();
+  // a new page on this device: still Bars, on the 7 days
+  await p.reload();
+  await waitChart();
+  out.barsReloaded = await barInfo();
+  // with the switch turned off, always default_style (whatever was picked before)
+  await p.evaluate(() => make({ show_style_toggle: false }));
+  await waitChart();
+  await p.waitForTimeout(200);
+  out.noSwitch = await p.evaluate(() => ({ seg: el.shadowRoot.getElementById("seg").style.display,
+    type: Chart.getChart(el.shadowRoot.getElementById("c")).config.type }));
+  // default_style: bars
+  await p.evaluate(() => { localStorage.removeItem("battman.solarForecastChart"); make({ default_style: "bars" }); });
+  await waitChart();
+  await p.waitForTimeout(200);
+  out.barsFirst = await barInfo();
+
   // options: header figures off, the 90% figure, line and the Solar off shading on, the forecast as lines,
   // a taller chart
   await p.evaluate(() => localStorage.removeItem("battman.solarForecastChart"));
@@ -225,6 +306,7 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
   out.badOption = await p.evaluate(() => { try { make({ colour: "red" }); return ""; } catch (e) { return e.message; } });
   out.goneOption = await p.evaluate(() => { try { make({ line_load: true }); return ""; } catch (e) { return e.message; } });
   out.badRange = await p.evaluate(() => { try { make({ default_range: "3d" }); return ""; } catch (e) { return e.message; } });
+  out.badStyle = await p.evaluate(() => { try { make({ default_style: "pie" }); return ""; } catch (e) { return e.message; } });
 
   out.picker = await p.evaluate(() => window.customCards.filter((c) => c.type === "battman-solar-forecast-chart").map((c) => ({ name: c.name, preview: c.preview })));
   out.errors = errors;

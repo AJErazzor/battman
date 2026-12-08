@@ -223,7 +223,8 @@ refreshes every minute and whenever Amber updates. It has no options.
 
 ## Battman Solar forecast chart
 
-`custom:battman-solar-forecast-chart` is today's solar against Solcast's forecast, as a chart. To start
+`custom:battman-solar-forecast-chart` is today's solar against Solcast's forecast, as a chart, or as bars
+for the next 7 days (the Curve / Bars switch at the top right). To start
 it draws Actual, Forecast, Forecast 10%, Left and Left 10%; solar, with the forecast and its 10% shaded;
 and a Now marker. The rest is there to turn on. Added from the card picker, it comes with every option written in,
 so its options editor shows each as it is.
@@ -270,6 +271,25 @@ so its options editor shows each as it is.
 - Tap a name under the chart to hide or show that line (or the shading); the range and the hidden lines
   are kept per device. Hover over, tap or slide a finger along the chart: a red line follows it, with a
   box at the top of the chart listing every shown line at that moment.
+- **Curve or Bars**: the **Curve / Bars** switch at the top right swaps the lines for bars (kWh). Which
+  one you picked is kept per device. `default_style` (`curve` to start) is the one shown first;
+  `show_style_toggle` (on to start) shows the switch. With the switch off, the card is always
+  `default_style`. The header stays the same in both.
+- **Bars, the 7 days**: a bar a day, today and the next six (as far as Solcast's day sensors go). Each bar
+  is solid up to the day's **10%** and faded on up to its **forecast**, each part coloured by how its own
+  figure compares with the battery: green when it would fill it, yellow when nearly, red when under
+  `tomorrow_red_below` % of it (the same rule as `rate_tomorrow`, whether that's on or not). So a day whose
+  forecast would fill the battery but whose 10% wouldn't is yellow up to the 10% and faded green above. With
+  no battery capacity to go on, the bars are sky (10%) and amber (forecast). Today's bar fills from the bottom in solar's orange with what the
+  panels have made so far (`solar_today`). No legend: the colours say it. The kWh scale goes to the next
+  10 above the biggest day.
+- **Bars, one day's hours** (a little extra): tap a day, anywhere in its column, and it opens that day's
+  hours as rows, a row an hour over its sun hours (kWh along the bottom): sky up to the 10% and a faded
+  amber cap up to the forecast. For today, a thinner orange bar inside it shows what the panels made each
+  hour, so far. Each row's figures are printed at its end, in the bars' order: the 10% and the forecast
+  (`6.3 / 8.7`, sky and amber, as the day's totals), or for an hour today that has started, what was made
+  and the forecast (`7.6 / 8.8`, orange and amber). **← 7 days** (or tapping **Bars** again) goes
+  back; beside it are that day's 10% and forecast totals.
 - **Entities**: Sigen's and Solcast's own names to start (`solar_power`, `solar_today`, `forecast_today`,
   `forecast_tomorrow`, `forecast_remaining`); change any in the card's
   options. W and Wh sensors are converted to kW and kWh. Days 3 to 7 come from the sensors named like

@@ -5,17 +5,27 @@
 //   - lines: solar power, Solcast's forecast (a faint fill) and its 10% / 90%
 //   - shading where the panels made nothing while Solcast expected sun ("Solar off")
 //   - a dotted Now marker, and Today / 24h / 48h / 7d pills
-// Tap a name under the chart to hide or show that line; the range and the hidden lines are kept per
-// device. Every colour is a Battman theme colour. The figures are worked out in battman-solar-forecast-data.js.
+// Or, with the Curve / Bars switch at the top right, as bars (kWh):
+//   - a bar a day for the next 7 days: solid up to Solcast's 10%, in green / yellow / red against the
+//     battery (fills it / nearly / under tomorrow_red_below %), faded on up to the forecast in the
+//     forecast's own colour by the same rule; today's actual fills it from the bottom in solar's colour
+//   - tap a day: its hours as rows (10%, forecast, and for today what the panels made), the figures
+//     printed at each row's end; "← 7 days" goes back
+// Tap a name under the chart to hide or show that line; the range, the hidden lines and Curve / Bars are
+// kept per device. Every colour is a Battman theme colour. The figures are worked out in
+// battman-solar-forecast-data.js.
 
 import { BattmanCardBase, SIGEN, battmanDefine, battmanPicker, cssVar, esc, loadChartJs, missingThemeVars } from "./battman-card-base.js";
 import {
-  DEFAULT_RANGE, RANGES, SERIES, STEP_MS,
-  dayStart, forecastOnGrid, forecastPoints, grid, historyOnGrid, kwAxisMax, kwAxisStep, num, rangeWindow, solarOffBlocks,
+  DEFAULT_RANGE, DEFAULT_STYLE, RANGES, SERIES, STEP_MS, STYLES,
+  dayStart, forecastOnGrid, forecastPoints, grid, historyOnGrid, hourStarts, hourlyActual, hourlyForecast,
+  kwAxisMax, kwAxisStep, kwhAxisMax, num, rangeWindow, solarOffBlocks,
   sunHours, tomorrowRating, tzOffsetMs,
 } from "./battman-solar-forecast-data.js";
 
 const SAVE_KEY = "battman.solarForecastChart";
+const HOUR_MS = 3600 * 1000;
+const DAY_MS = 24 * HOUR_MS;
 const HISTORY_EVERY_MS = 5 * 60 * 1000;   // history is fetched again this often (the chart redraws every minute)
 
 // ---- the card's options, and what each starts as ----
@@ -24,6 +34,8 @@ const HISTORY_EVERY_MS = 5 * 60 * 1000;   // history is fetched again this often
 // there to turn on.
 const DEFAULTS = {
   title: "Solar forecast",
+  default_style: DEFAULT_STYLE,     // curve or bars, the look shown first
+  show_style_toggle: true,          // the Curve / Bars switch at the top right (off: always default_style)
   default_range: DEFAULT_RANGE,
   chart_height: 300,
   // header: today
@@ -102,9 +114,22 @@ const GRID_LINE = "--battman-text-dim";         // the dotted kW lines across th
 const SCRUB_LINE = "--battman-red";             // the finger / mouse scrub line, as on the log's charts
 const OFF_ID = "solar_off";                     // the shading's legend entry
 const OFF_COLOUR = "--battman-pink-border-soft";
+
+// ---- Bars: the colours ----
+// A day's bar, by how its 10% compares with the battery (the same rule as rate_tomorrow):
+// solid up to the 10%, the faded cap on up to the forecast.
+const TIER_COLOUR = {
+  full: { solid: "--battman-green", cap: "--battman-green-border" },
+  nearly: { solid: "--battman-yellow", cap: "--battman-yellow-border" },
+  bad: { solid: "--battman-red", cap: "--battman-red-border" },
+};
+// No battery capacity to compare with (or an hour's bar): the curve's colours, sky 10% and an amber cap
+const PLAIN_BAR = { solid: "--battman-sky", cap: "--battman-amber-border" };
+
 const THEME_VARS = [...new Set([
   ...Object.values(LINE).flatMap((l) => [l.colour, l.fill, l.shade, l.greyShade].filter(Boolean)),
   OFF_COLOUR, GREY_TEXT, GRID_LINE, SCRUB_LINE, "--battman-text-muted", ...Object.values(RATING_COLOUR),
+  ...Object.values(TIER_COLOUR).flatMap((t) => [t.solid, t.cap]), PLAIN_BAR.solid, PLAIN_BAR.cap,
 ])];
 
 // hours between time labels, per range (7d: one a day, at midnight). Today and Tomorrow are just the
@@ -129,7 +154,10 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
     const ent = (name, label) => ({ name, label, selector: { entity: { domain: "sensor" } } });
     return { schema: [
       { name: "title", label: "Title", selector: { text: {} } },
-      { name: "default_range", label: "Range shown first", selector: { select: { mode: "dropdown",
+      { name: "default_style", label: "Shown first: curve or bars", selector: { select: { mode: "dropdown",
+        options: STYLES.map((s) => ({ value: s.id, label: s.label })) } } },
+      bool("show_style_toggle", "Curve / Bars switch"),
+      { name: "default_range", label: "Range shown first (curve)", selector: { select: { mode: "dropdown",
         options: RANGES.map((r) => ({ value: r.id, label: r.label })) } } },
       { name: "", type: "expandable", title: "Header: today", schema: [{ name: "", type: "grid", schema: [
         bool("show_actual", "Actual"), bool("show_forecast", "Forecast"), bool("show_forecast10", "Forecast 10%"),
@@ -163,6 +191,9 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
     if (config.default_range && !RANGES.some((r) => r.id === config.default_range)) {
       throw new Error(`${this.constructor.cardName}: default_range must be one of ${RANGES.map((r) => r.id).join(", ")}.`);
     }
+    if (config.default_style && !STYLES.some((s) => s.id === config.default_style)) {
+      throw new Error(`${this.constructor.cardName}: default_style must be one of ${STYLES.map((s) => s.id).join(", ")}.`);
+    }
     this._config = config;
     this.opts = { ...DEFAULTS, ...config };
   }
@@ -175,8 +206,19 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       background: var(--card-background-color); border: 1px solid var(--divider-color); border-radius: 12px;
       color: var(--primary-text-color); box-shadow: none; font-size: 16px; line-height: normal; padding: 12px 12px 8px;
       font-family: var(--battman-font,var(--primary-font-family,var(--ha-font-family-body,Roboto,sans-serif))); }
-    .title { font-size: 18px; margin: 0 4px 8px; }
+    /* the title, and the Curve / Bars switch on its right */
+    .titlerow { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 4px 8px; }
+    .title { font-size: 18px; }
     .title small { font-size: 12px; color: var(--battman-text-muted); }
+    .seg { display: flex; flex: none; gap: 2px; padding: 2px; border: 1px solid var(--divider-color); border-radius: 999px; }
+    .seg button { padding: 4px 10px; border: 0; border-radius: 999px; background: transparent; cursor: pointer;
+      color: var(--secondary-text-color); font-size: 12px; font-weight: 600; line-height: 1;
+      -webkit-tap-highlight-color: transparent; }
+    .seg button.on { background: var(--battman-orange-soft-bg); color: var(--battman-orange);
+      box-shadow: inset 0 0 0 1px var(--battman-orange-border-strong); }
+    /* Bars, a tapped day: its totals beside the "← 7 days" pill */
+    .dayline { margin-left: auto; align-self: center; font-size: 12px; color: var(--battman-text-muted); }
+    .dayline b { font-weight: 600; }
     /* header rows: big coloured numbers, a small name under each */
     .stats { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; margin: 0 4px 6px; }
     .stats.tomorrow { justify-content: flex-start; gap: 4px 34px; }
@@ -198,7 +240,10 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
   `;
   static html = `
     <ha-card>
-      <div class="title" id="titleEl"></div>
+      <div class="titlerow">
+        <div class="title" id="titleEl"></div>
+        <div class="seg" id="seg"></div>
+      </div>
       <div class="stats" id="today"></div>
       <div class="rowlabel" id="tmrwLabel">Tomorrow</div>
       <div class="stats tomorrow" id="tomorrow"></div>
@@ -213,6 +258,9 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
     const $ = (id) => root.getElementById(id);
     let Chart = null, chart = null, chartProblem = "", FATAL = null, started = false, timer = null;
     let COL = {}, rangeId = O.default_range, hidden = new Set();
+    // Curve or Bars; and in Bars, the day tapped (its midnight, in ms), or null for the 7 days
+    let style = O.default_style;
+    let barDay = null;
     let history = null;          // { from, fetchedAt, rows: { entity: [...] } }
     let inflight = null;         // the history fetch under way (a Promise), so two never overlap
 
@@ -221,16 +269,20 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
     // the sensors the history is fetched for
     const historyEntities = () => shownLines.filter((sd) => LINE[sd.id].entity).map((sd) => O[LINE[sd.id].entity]);
 
-    // ---- kept per device: the range and the hidden lines ----
+    // ---- kept per device: the range, the hidden lines, and Curve / Bars ----
     function load() {
       try {
         const s = JSON.parse(localStorage.getItem(SAVE_KEY));
         if (s && RANGES.some((r) => r.id === s.range)) rangeId = s.range;
         if (s && Array.isArray(s.hidden)) hidden = new Set(s.hidden.filter((id) => id === OFF_ID || SERIES.some((sd) => sd.id === id)));
+        // the look last picked on this device; with the switch turned off, always default_style
+        if (s && O.show_style_toggle && STYLES.some((st) => st.id === s.style)) style = s.style;
       } catch (e) { /* nothing kept yet, or storage blocked: the defaults */ }
     }
     function save() {
-      try { localStorage.setItem(SAVE_KEY, JSON.stringify({ range: rangeId, hidden: [...hidden] })); } catch (e) { /* no storage */ }
+      try {
+        localStorage.setItem(SAVE_KEY, JSON.stringify({ range: rangeId, hidden: [...hidden], style }));
+      } catch (e) { /* no storage */ }
     }
 
     // ---- colours, all from the theme ----
@@ -243,6 +295,10 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
         if (LINE[id].shade) COL[id + "_shade"] = c(LINE[id].shade);
         if (LINE[id].greyShade) COL[id + "_grey"] = c(LINE[id].greyShade);
       }
+      // Bars: each tier's solid and faded colours, and the plain ones
+      COL.tier = {};
+      for (const k in TIER_COLOUR) COL.tier[k] = { solid: c(TIER_COLOUR[k].solid), cap: c(TIER_COLOUR[k].cap) };
+      COL.plain = { solid: c(PLAIN_BAR.solid), cap: c(PLAIN_BAR.cap) };
       const ff = c("--primary-font-family");
       if (ff && Chart) Chart.defaults.font.family = ff;
     }
@@ -292,8 +348,60 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       $("tmrwLabel").style.display = tmrw ? "" : "none";
     }
 
+    // ---- the Curve / Bars switch (top right) ----
+    function drawSeg() {
+      const seg = $("seg");
+      if (!O.show_style_toggle) {
+        seg.style.display = "none";
+        return;
+      }
+      seg.innerHTML = STYLES
+        .map((s) => `<button data-s="${s.id}" class="${s.id === style ? "on" : ""}">${esc(s.label)}</button>`)
+        .join("");
+      seg.querySelectorAll("button").forEach((b) => {
+        b.onclick = () => {
+          // either button goes to the top of its look: Bars again while on a day goes back to the 7 days
+          barDay = null;
+          if (b.dataset.s !== style) {
+            style = b.dataset.s;
+            save();
+          }
+          refresh(false);
+        };
+      });
+    }
+
+    // ---- the row under the header ----
+    // Curve: the range pills. Bars: nothing on the 7 days; on a tapped day, "← 7 days" and its totals.
+    // day: the tapped day's { from, est, p10 } (Bars only)
+    function drawNav(day) {
+      const nav = $("pills");
+      if (style === "curve") {
+        if (nav.dataset.kind !== "range") buildPills();
+        nav.style.display = "";
+        return;
+      }
+      nav.dataset.kind = "bars";
+      if (!day) {
+        nav.innerHTML = "";
+        nav.style.display = "none";
+        return;
+      }
+      const kwh = (v) => (v === null ? "–" : v.toFixed(1));
+      nav.innerHTML = `<button class="pill" id="back">← 7 days</button>
+        <span class="dayline">${esc(day.label)} ·
+          <b style="color:var(${LINE.forecast10.colour})">${kwh(day.p10)}</b> /
+          <b style="color:var(${LINE.forecast.colour})">${kwh(day.est)}</b> kWh</span>`;
+      nav.style.display = "";
+      $("back").onclick = () => {
+        barDay = null;
+        render();
+      };
+    }
+
     // ---- range pills ----
     function buildPills() {
+      $("pills").dataset.kind = "range";
       $("pills").innerHTML = RANGES.map((r) => `<button class="pill" data-r="${r.id}">${esc(r.label)}</button>`).join("");
       root.querySelectorAll(".pill").forEach((b) => {
         b.onclick = () => {
@@ -357,23 +465,243 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
 
     // Solcast's half-hour forecasts for the days in the window: today, tomorrow, then day_3 .. day_7
     function forecastLists() {
-      const today = O.forecast_today;
-      const ids = [today, O.forecast_tomorrow];
-      for (let n = 3; n <= 7; n += 1) ids.push(today.replace(/forecast_today$/, `forecast_day_${n}`));
-      return ids
-        .filter((id, i) => i === 0 || id !== today)
+      return forecastSensors()
         .map((id) => card.hass.states[id])
         .filter(Boolean)
         .map((st) => st.attributes.detailedForecast);
     }
+    // Solcast's day sensors, in day order: today, tomorrow, then day_3 .. day_7 (named after forecast_today)
+    function forecastSensors() {
+      const today = O.forecast_today;
+      const ids = [today, O.forecast_tomorrow];
+      for (let n = 3; n <= 7; n += 1) ids.push(today.replace(/forecast_today$/, `forecast_day_${n}`));
+      return ids.filter((id, i) => i === 0 || id !== today);
+    }
 
     // ---- times, in HA's time zone ----
-    let fmtHM = null, fmtDay = null, fmtDayHM = null;
+    let fmtHM = null, fmtDay = null, fmtDayHM = null, fmtDate = null, fmtHour = null;
     function makeFormats(tz) {
       fmtHM = new Intl.DateTimeFormat([], { timeZone: tz, hour: "numeric", hour12: true });
       fmtDay = new Intl.DateTimeFormat([], { timeZone: tz, weekday: "short" });
       fmtDayHM = new Intl.DateTimeFormat([], { timeZone: tz, weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+      fmtDate = new Intl.DateTimeFormat([], { timeZone: tz, day: "2-digit", month: "2-digit" });   // Bars: under each day
+      fmtHour = new Intl.DateTimeFormat([], { timeZone: tz, hour: "2-digit", hourCycle: "h23" });  // Bars: under each hour
     }
+
+    // ================= Bars =================
+
+    // The days to draw: [{ from, label, est, p10, tier }], today first. Each Solcast day sensor gives its
+    // day's forecast (the state) and 10% (estimate10), in kWh. The days run on from today, so the list
+    // stops at the first sensor that isn't there.
+    // tier: how the 10% compares with the battery (full / nearly / bad), or null with no capacity to go on;
+    // capTier: the same for the forecast. Each part of the bar takes its own figure's colour, as the header's
+    // Tomorrow numbers do: a day whose forecast would fill the battery but whose 10% wouldn't is yellow up
+    // to the 10% and faded green above it.
+    function barDays(tz) {
+      const midnight = dayStart(Date.now(), tz);
+      const capacity = reading(O.battery_capacity);
+      const out = [];
+      for (const [i, id] of forecastSensors().entries()) {
+        if (!card.hass.states[id]) break;
+        // this day's midnight (2 hours past the day count, then back: right on a daylight-saving day)
+        const from = i === 0 ? midnight : dayStart(midnight + i * DAY_MS + 2 * HOUR_MS, tz);
+        const est = reading(id);
+        const p10 = reading(id, "estimate10");
+        out.push({
+          from,
+          label: i === 0 ? "Today" : fmtDay.format(from),
+          est,
+          p10,
+          tier: tomorrowRating(p10, capacity, O.tomorrow_red_below),
+          capTier: tomorrowRating(est, capacity, O.tomorrow_red_below),
+        });
+      }
+      return out;
+    }
+
+    // One set of bars. The sets overlap (grouped: false), the one with the lowest order on top.
+    // The kWh scale is up the side for the days, along the bottom for the hours (rows).
+    function barSet(label, sid, data, colour, extra, rows = false) {
+      return {
+        label, sid, data,
+        ...(rows ? { xAxisID: "kwh", yAxisID: "y" } : { xAxisID: "x", yAxisID: "kwh" }),
+        backgroundColor: colour,
+        grouped: false,
+        barPercentage: 0.82,
+        categoryPercentage: 0.92,
+        borderRadius: 3,
+        ...extra,
+      };
+    }
+
+    // The scales for both bar charts, with a dotted line at each kWh step (as the curve's kW lines).
+    // Days: the days along the bottom, kWh up the side. Hours (rows): the hours down the side, kWh along
+    // the bottom.
+    function barScales(top, step, rows = false) {
+      const names = {
+        type: "category",
+        grid: { display: false },
+        ticks: { color: COL.muted, maxRotation: 0, autoSkip: !rows },
+      };
+      const kwh = {
+        type: "linear",
+        min: 0, max: top,
+        title: { display: true, text: "kWh", color: COL.muted },
+        ticks: { color: COL.muted, stepSize: step, autoSkip: false },
+        grid: { color: COL.gridLine },
+        border: { display: false, dash: [2, 3] },   // dotted
+      };
+      if (rows) return { y: { ...names, axis: "y", position: "left" }, kwh: { ...kwh, axis: "x", position: "bottom" } };
+      return { x: { ...names, axis: "x", position: "bottom" }, kwh: { ...kwh, axis: "y", position: "left" } };
+    }
+
+    // The 7 days: a bar a day.
+    // Solid up to the 10% in the 10%'s tier colour, faded on up to the forecast in the forecast's; today's
+    // actual fills it from the bottom in solar's colour. No legend (the colours say it). Tap a day: its hours.
+    function dailyChart(days) {
+      const colours = days.map((d) => ({
+        solid: d.tier ? COL.tier[d.tier].solid : COL.plain.solid,
+        cap: d.capTier ? COL.tier[d.capTier].cap : COL.plain.cap,
+      }));
+      const actualToday = reading(O.solar_today);
+      const top = kwhAxisMax(days.flatMap((d) => [d.est, d.p10]).concat([actualToday]), 10);
+      return {
+        type: "bar",
+        data: {
+          // two lines under each bar: the day, and its date
+          labels: days.map((d) => [d.label, fmtDate.format(d.from)]),
+          datasets: [
+            barSet("Forecast", "forecast", days.map((d) => d.est), colours.map((c) => c.cap), { order: 2 }),
+            barSet("Forecast 10%", "forecast10", days.map((d) => d.p10), colours.map((c) => c.solid), { order: 1 }),
+            barSet("Actual", "solar", days.map((d, i) => (i === 0 ? actualToday : null)), COL.solar, { order: 0 }),
+          ],
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false, animation: false,
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          // a tap anywhere in a day's column opens its hours (drawn after this tap is done with)
+          onClick: (e, els, ch) => {
+            const hit = ch.getElementsAtEventForMode(e, "index", { intersect: false }, false);
+            if (!hit.length) return;
+            barDay = days[hit[0].index].from;
+            setTimeout(render, 0);
+          },
+          onHover: (e, els, ch) => { ch.canvas.style.cursor = "pointer"; },
+          scales: barScales(top, 10),
+        },
+      };
+    }
+
+    // A tapped day: a row an hour, over its sun hours (the hours down the side, kWh along the bottom).
+    // Sky solid up to the 10%, the amber cap on up to the forecast; for today, what the panels made each
+    // hour as a thinner bar in solar's colour. Each row's figures are printed at its end: "10% / forecast",
+    // or for an hour today that has started, "made / forecast".
+    function hourlyChart(day, tz) {
+      const now = Date.now();
+      const to = dayStart(day.from + DAY_MS + 2 * HOUR_MS, tz);
+      const times = grid(day.from, to);
+      const pts = forecastPoints(forecastLists());
+      // what the panels made: today only (a later day hasn't happened yet)
+      const isToday = day.from === dayStart(now, tz);
+      const rows = (history && history.rows) || {};
+      const solar = isToday && O.line_solar
+        ? historyOnGrid(rows[O.solar_power], times, now, scaleOf(O.solar_power))
+        : times.map(() => null);
+      const series = {
+        forecast: forecastOnGrid(pts, times, "est"),
+        forecast10: forecastOnGrid(pts, times, "p10"),
+        solar,
+      };
+      // just the sun hours, as the Today pill does
+      const sun = sunHours(times, series, tz) || { from: day.from, to };
+      let hours = hourStarts(sun.from, sun.to, tz);
+      let fc = hourlyForecast(pts, hours);
+      let made = hourlyActual(times, solar, hours);
+      // no empty rows at either end: an hour whose forecast, 10% and actual would all print as 0.0
+      // (under 0.05 kWh) or are missing
+      const empty = (i) => ![fc[i].est, fc[i].p10, made[i]].some((v) => v >= 0.05);
+      let first = 0;
+      let last = hours.length - 1;
+      while (first < last && empty(first)) first += 1;
+      while (last > first && empty(last)) last -= 1;
+      hours = hours.slice(first, last + 1);
+      fc = fc.slice(first, last + 1);
+      made = made.slice(first, last + 1);
+      const top = kwhAxisMax(fc.flatMap((h) => [h.est, h.p10]).concat(made), 1);
+      return {
+        type: "bar",
+        data: {
+          labels: hours.map((h) => fmtHour.format(h)),
+          datasets: [
+            barSet("Forecast", "forecast", fc.map((h) => h.est), COL.plain.cap, { order: 2 }, true),
+            barSet("Forecast 10%", "forecast10", fc.map((h) => h.p10), COL.plain.solid, { order: 1 }, true),
+            barSet("Actual", "solar", made, COL.solar, { order: 0, barPercentage: 0.45 }, true),
+          ],
+        },
+        options: {
+          indexAxis: "y",                     // rows
+          responsive: true, maintainAspectRatio: false, animation: false,
+          // room on the right for the figures printed at the end of the longest row
+          layout: { padding: { right: 64 } },
+          // the figures are printed, so no tooltip and no legend
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          scales: barScales(top, 1, true),
+        },
+        plugins: [hourFigures(fc, made)],
+      };
+    }
+
+    // The figures at the end of each hour's row, in their bars' colours:
+    //   an hour that has started today: what the panels made (orange) / the forecast (amber): "7.6 / 8.8"
+    //   any other hour: the 10% (sky) / the forecast (amber): "6.3 / 8.7", in the bars' order (as the day's totals above)
+    function hourFigures(fc, made) {
+      return {
+        id: "battmanHourFigures",
+        afterDatasetsDraw(ch) {
+          const xs = ch.scales.kwh;
+          const ctx = ch.ctx;
+          const one = (v) => (v === null ? "–" : v.toFixed(1));
+          ctx.save();
+          ctx.font = `600 11px ${Chart.defaults.font.family}`;
+          ctx.textAlign = "left";
+          ctx.textBaseline = "middle";
+          ch.getDatasetMeta(0).data.forEach((bar, i) => {
+            const est = fc[i].est;
+            const p10 = fc[i].p10;
+            const act = made[i];
+            if (est === null && act === null) return;
+            // just past the end of the longer bar
+            let x = xs.getPixelForValue(Math.max(est || 0, act || 0)) + 5;
+            const parts = act !== null
+              ? [[one(act), COL.solar], [" / ", COL.muted], [one(est), COL.forecast]]
+              : [[one(p10), COL.forecast10], [" / ", COL.muted], [one(est), COL.forecast]];
+            for (const [text, colour] of parts) {
+              ctx.fillStyle = colour;
+              ctx.fillText(text, x, bar.y);
+              x += ctx.measureText(text).width;
+            }
+          });
+          ctx.restore();
+        },
+      };
+    }
+
+    // Bars: the 7 days, or the tapped day's hours
+    function renderBars(tz) {
+      const days = barDays(tz);
+      if (!days.length) return showMsg("Entity not found: forecast_today → " + O.forecast_today);
+      // a tapped day that midnight has since passed: back to the 7 days
+      const day = barDay === null ? null : days.find((d) => d.from === barDay);
+      if (!day) barDay = null;
+      drawNav(day);
+      hideMsg();
+      $("wrap").style.height = `${Number(O.chart_height) || DEFAULTS.chart_height}px`;
+      const cfg = day ? hourlyChart(day, tz) : dailyChart(days);
+      if (chart) chart.destroy();
+      chart = new Chart($("c").getContext("2d"), cfg);
+    }
+
+    // ================= Curve =================
     const tickLabel = (ms) => (rangeId === "7d" ? fmtDay.format(ms) : fmtHM.format(ms).replace(/\s/g, " ").toLowerCase());
 
     // ---- the chart's own drawing: the kW lines, the solar-off shading and the Now marker ----
@@ -627,12 +955,15 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       if (!started) return;
       if (check()) return showMsg(FATAL);
       drawHeader();
+      drawSeg();
+      if (style === "curve") drawNav();
       if (!Chart) return showMsg("Chart library unavailable: " + chartProblem);
       if (!history) return showMsg("Loading today's history…");
       if (history.problem) return showMsg("Couldn't read the history: " + history.problem);
       readColors();
       const tz = card.hass.config.time_zone;
       makeFormats(tz);
+      if (style === "bars") return renderBars(tz);
       const now = Date.now();
       let win = rangeWindow(rangeId, now, tz);
       let S = buildSeries(win, now);
@@ -742,8 +1073,10 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       // a fetch already under way: wait for it first
       if (inflight) await inflight;
       const tz = card.hass.config.time_zone;
-      // history from the window's start; Tomorrow's is in the future, so it reads today's (as Today does)
-      const from = rangeWindow(rangeId === "tomorrow" ? "today" : rangeId, Date.now(), tz).from;
+      // history from the window's start; Tomorrow's is in the future, so it reads today's (as Today does).
+      // Bars: today's (only today has hours that have happened).
+      const span = style === "bars" || rangeId === "tomorrow" ? "today" : rangeId;
+      const from = rangeWindow(span, Date.now(), tz).from;
       const stale = !history || history.from !== from || Date.now() - history.fetchedAt > HISTORY_EVERY_MS;
       if (force || stale) {
         if (!inflight) inflight = fetchHistory(from).finally(() => { inflight = null; });
@@ -755,7 +1088,8 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
     (async function start() {
       try { Chart = await loadChartJs(); } catch (e) { chartProblem = e.message; }
       load();
-      buildPills();
+      drawSeg();
+      drawNav();
       started = true;
       await refresh(true);
       if (card.isConnected) resume();
@@ -795,5 +1129,5 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
 }
 battmanDefine("battman-solar-forecast-chart", BattmanSolarForecastChartCard);
 battmanPicker("battman-solar-forecast-chart", "Battman Solar forecast chart",
-  "Today's solar against Solcast's forecast (10% and 90% too), and when the panels were off; tomorrow's forecast in the header.",
+  "Today's solar against Solcast's forecast (10% and 90% too), and when the panels were off; tomorrow's forecast in the header. Or as bars: the next 7 days against the battery.",
   "battman-solar-forecast-chart");

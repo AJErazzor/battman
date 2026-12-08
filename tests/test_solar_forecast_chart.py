@@ -10,6 +10,9 @@
 - The kW axis tops out at the next whole kW above the lines you can see (kw_wide_steps: 2 kW past 10).
 - Header numbers take their line's colour (grey_forecast: the forecasts in grey).
 - Today / 24h / 48h / 7d pills; tap a name under the chart to hide or show a line. Both kept per device.
+- Bars (the Curve / Bars switch, kept per device; default_style, show_style_toggle): a bar a day for 7 days,
+  solid up to the 10% and faded on up to the forecast, each part green / yellow / red against the battery,
+  today's actual filling it in solar's colour; no legend. Tap a day: its hours as rows, figures printed.
 - Every colour is a Battman theme colour, and no two lines share one in any Battman theme.
 - To start: Actual / Forecast / 10% / Left / Left 10%; solar, the forecast and its 10% as shaded areas
   (no outline, the forecast a band above the 10%); Now. The extras
@@ -211,6 +214,45 @@ console.log(JSON.stringify({{
     assert out["nums"] == [1.5, None, None, None, 0]
 
 
+def test_the_bar_figures() -> None:
+    out = _node(f"""
+import {{ dayStart, grid, forecastPoints, hourStarts, hourlyForecast, hourlyActual, kwhAxisMax, STYLES, DEFAULT_STYLE }}
+  from "{DATA.as_uri()}";
+const TZ = "Australia/Adelaide";
+const H = 3600000;
+const now = Date.parse("2026-12-06T03:37:00Z");   // Sun 6 Dec 2026, 14:07 in Adelaide
+const mid = dayStart(now, TZ);
+const t = (hh, mm) => mid + hh * H + mm * 60000;
+// Solcast: half hours of 4 and 6 kW (12:00-13:00), then 8 kW with no 10% (13:00-13:30)
+const pts = forecastPoints([[
+  {{ period_start: "2026-12-06T12:00:00+10:30", pv_estimate: 4, pv_estimate10: 2 }},
+  {{ period_start: "2026-12-06T12:30:00+10:30", pv_estimate: 6, pv_estimate10: 3 }},
+  {{ period_start: "2026-12-06T13:00:00+10:30", pv_estimate: 8, pv_estimate10: null }},
+]]);
+const hours = hourStarts(t(11, 40), t(14, 0), TZ);
+// solar on the 5-minute grid: 6 kW all through 12:00-13:00, nothing from 13:30
+const g = grid(t(12, 0), t(13, 55));
+const kw = g.map((x) => (x < t(13, 0) ? 6 : x < t(13, 30) ? 3 : null));
+console.log(JSON.stringify({{
+  hours: hours.map((h) => (h - mid) / H),
+  // Adelaide's hours start at :30 UTC
+  hourUtc: new Date(hours[0]).toISOString().slice(11, 16),
+  fc: hourlyForecast(pts, hours).map((h) => [h.est, h.p10]),
+  made: hourlyActual(g, kw, hours),
+  axis: [kwhAxisMax([71, 58.9, null], 10), kwhAxisMax([70], 10), kwhAxisMax([7.98, 3], 1), kwhAxisMax([], 1), kwhAxisMax([null], 10)],
+  styles: STYLES.map((s) => s.id), first: DEFAULT_STYLE,
+}}));
+""")
+    assert out["hours"] == [12, 13]                          # the whole hours from 11:40 up to 14:00
+    assert out["hourUtc"] == "01:30"
+    # 12:00: (4 + 6) × 0.5 = 5 kWh, its 10% (2 + 3) × 0.5; 13:00: 8 × 0.5, no 10%: null, never 0
+    assert out["fc"] == [[5, 2.5], [4, None]]
+    # 12:00: 6 kW for the hour = 6 kWh; 13:00: 3 kW for half of it = 1.5 kWh (the rest not read yet)
+    assert out["made"] == [6, 1.5]
+    assert out["axis"] == [80, 80, 8, 1, 10]                 # the next step up; exactly on a step: one more
+    assert out["styles"] == ["curve", "bars"] and out["first"] == "curve"
+
+
 @pytest.mark.skipif(not (Path(CHROME).exists() and Path(NODE_PATH, "playwright").exists() and shutil.which("node")),
                     reason="needs Playwright and Chromium")
 def test_solar_forecast_chart_in_a_browser() -> None:
@@ -248,7 +290,7 @@ def test_solar_forecast_chart_in_a_browser() -> None:
 
     taps = out["afterTaps"]
     assert taps["hidden"] == ["Forecast 10%"] and taps["active"] == ["48h"]
-    assert taps["saved"] == {"range": "48h", "hidden": ["forecast10"]}
+    assert taps["saved"] == {"range": "48h", "hidden": ["forecast10"], "style": "curve"}
     assert (taps["xMax"] - taps["xMin"]) == 48 * 3600000
     assert taps["forecastFill"] == "origin"                  # 10% hidden: the forecast's area goes down to 0
     assert re.fullmatch(r"\w{3} \d\d:\d\d", out["tooltip"]["title"][0])
@@ -261,6 +303,43 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert tm["active"] == ["Tomorrow"] and "Solar" not in tm["labels"]
     assert tm["xMin"] - tm["midnight"] == 30 * 3600000 and tm["xMax"] - tm["midnight"] == 45 * 3600000
     assert out["week"]["active"] == ["7d"] and (out["week"]["xMax"] - out["week"]["xMin"]) == 7 * 24 * 3600000
+
+    # ---- Bars ----
+    # the switch: a bar a day (today, Mon, and Tue from day_3), no legend, nothing under the header
+    bars = out["bars"]
+    assert bars["type"] == "bar" and bars["seg"] == ["Bars"] and bars["legend"] is False and bars["nav"] == ""
+    assert [d[0] for d in bars["labels"]] == ["Today", "Mon", "Tue"]
+    assert bars["forecast"] == [70, 61.7, 50] and bars["p10"] == [42.5, 37.8, None]
+    assert bars["actual"] == [26.8, None, None] and bars["actualColour"] == "orange"   # today's actual
+    # each part by its own figure against the 64 kWh battery: the solid part by the 10% (42.5 and 37.8 nearly:
+    # yellow; Tue has no 10%: plain sky), the faded cap by the forecast (70 fills it: green; 61.7 and 50 nearly)
+    assert bars["solid"] == ["yellow", "yellow", "sky"]
+    assert bars["cap"] == ["green-border", "yellow-border", "yellow-border"]
+    assert bars["rows"] == "x"                                # the days stand up
+    assert bars["kwhMax"] == 80                               # 70 kWh: the next 10
+    assert bars["saved"]["style"] == "bars"                   # kept on this device
+    # tap Mon: its hours, the forecast only; "← 7 days" and its totals under the header
+    tm = out["barTomorrow"]
+    assert tm["labels"][0] == "06" and tm["labels"][-1] == "19"   # the sun hours, no empty hour at the end
+    assert all(a is None for a in tm["actual"])
+    assert tm["solid"] == ["sky"] and tm["cap"] == ["amber-border"]
+    assert tm["rows"] == "y"                                  # the hours lie down: a row an hour
+    # each row's end, in the bars' order: "10% / forecast" (12:00: 7.80 + 7.95 kW half hours = 7.9 kWh; 10% 60% of it, 4.7)
+    assert len(tm["figures"]) == len(tm["labels"]) and tm["figures"][tm["labels"].index("12")] == "4.7 / 7.9"
+    assert tm["nav"] == "← 7 days Mon · 37.8 / 61.7 kWh"
+    assert tm["kwhMax"] == 8                                  # a 7.98 kWh peak hour: the next whole kWh
+    assert out["barBack"]["nav"] == "" and out["barBack"]["labels"] == bars["labels"]
+    # tap today: what the panels made each hour, up to now (14:07); 0 in the panels-off hour
+    td = out["barToday"]
+    made = dict(zip(td["labels"], td["actual"]))
+    assert made["12"] == 0 and 4.5 < made["09"] < 6 and 0 < made["14"] < 2 and made["15"] is None
+    # today: "made / forecast" for the hours that have started, "10% / forecast" for the rest
+    figs = dict(zip(td["labels"], td["figures"]))
+    assert figs["12"] == "0.0 / 7.9" and figs["15"] == "4.2 / 7.0"
+    assert td["nav"] == "← 7 days Today · 42.5 / 70.0 kWh"
+    assert out["barsReloaded"]["seg"] == ["Bars"] and out["barsReloaded"]["nav"] == ""   # Bars, back on the 7 days
+    assert out["noSwitch"] == {"seg": "none", "type": "line"}   # no switch: always default_style
+    assert out["barsFirst"]["type"] == "bar" and out["barsFirst"]["saved"] is None       # default_style: bars
 
     opts = out["options"]
     assert opts["title"] == "Roof · kWh today"
@@ -289,6 +368,7 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert stub["grey_forecast"] is False and stub["kw_wide_steps"] is False and stub["rate_tomorrow"] is False
     assert stub["tomorrow_red_below"] == 50 and stub["battery_capacity"] == "sensor.sigen_plant_rated_energy_capacity"
     assert stub["default_range"] == "today" and stub["chart_height"] == 300 and "type" not in stub
+    assert stub["default_style"] == "curve" and stub["show_style_toggle"] is True
     assert opts["active"] == ["24h"] and opts["height"] == "360px"
 
     assert out["missing"].startswith("Entity not found: solar_today → sensor.sigen_plant_daily_pv_energy")
@@ -297,4 +377,5 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert out["badOption"] == "Battman Solar forecast chart has no option colour."
     assert out["goneOption"] == "Battman Solar forecast chart has no option line_load."   # just about solar
     assert "default_range must be one of today, tomorrow, 24h, 48h, 7d" in out["badRange"]
+    assert "default_style must be one of curve, bars" in out["badStyle"]
     assert out["picker"] == [{"name": "Battman Solar forecast chart", "preview": True}]
