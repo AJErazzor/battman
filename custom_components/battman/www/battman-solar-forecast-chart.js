@@ -617,8 +617,9 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       let hours = hourStarts(sun.from, sun.to, tz);
       let fc = hourlyForecast(pts, hours);
       let made = hourlyActual(times, solar, hours);
-      // no empty bars at either end (an hour whose forecast, 10% and actual are all 0 or missing)
-      const empty = (i) => ![fc[i].est, fc[i].p10, made[i]].some((v) => v > 0);
+      // no empty rows at either end: an hour whose forecast, 10% and actual would all print as 0.0
+      // (under 0.05 kWh) or are missing
+      const empty = (i) => ![fc[i].est, fc[i].p10, made[i]].some((v) => v >= 0.05);
       let first = 0;
       let last = hours.length - 1;
       while (first < last && empty(first)) first += 1;
