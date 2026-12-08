@@ -324,6 +324,8 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert all(a is None for a in tm["actual"])
     assert tm["solid"] == ["sky"] and tm["cap"] == ["amber-border"]
     assert tm["rows"] == "y"                                  # the hours lie down: a row an hour
+    # each row's end: "forecast / 10%" (12:00: 7.80 + 7.95 kW half hours = 7.9 kWh; 10% 60% of it, 4.7)
+    assert len(tm["figures"]) == len(tm["labels"]) and tm["figures"][tm["labels"].index("12")] == "7.9 / 4.7"
     assert tm["nav"] == "← 7 days Mon · 61.7 / 37.8 kWh"
     assert tm["kwhMax"] == 8                                  # a 7.98 kWh peak hour: the next whole kWh
     assert out["barBack"]["nav"] == "" and out["barBack"]["labels"] == bars["labels"]
@@ -331,6 +333,9 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     td = out["barToday"]
     made = dict(zip(td["labels"], td["actual"]))
     assert made["12"] == 0 and 4.5 < made["09"] < 6 and 0 < made["14"] < 2 and made["15"] is None
+    # today: "made / forecast" for the hours that have started, "forecast / 10%" for the rest
+    figs = dict(zip(td["labels"], td["figures"]))
+    assert figs["12"] == "0.0 / 7.9" and figs["15"] == "7.0 / 4.2"
     assert td["nav"] == "← 7 days Today · 70.0 / 42.5 kWh"
     assert out["barsReloaded"]["seg"] == ["Bars"] and out["barsReloaded"]["nav"] == ""   # Bars, back on the 7 days
     assert out["noSwitch"] == {"seg": "none", "type": "line"}   # no switch: always default_style

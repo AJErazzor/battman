@@ -594,8 +594,8 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
 
     // A tapped day: a row an hour, over its sun hours (the hours down the side, kWh along the bottom).
     // Sky solid up to the 10%, the amber cap on up to the forecast; for today, what the panels made each
-    // hour as a thinner bar in solar's colour. Each row's figures are printed at its end: the forecast, and
-    // for an hour today that has started, "made / forecast".
+    // hour as a thinner bar in solar's colour. Each row's figures are printed at its end: "forecast / 10%",
+    // or for an hour today that has started, "made / forecast".
     function hourlyChart(day, tz) {
       const now = Date.now();
       const to = dayStart(day.from + DAY_MS + 2 * HOUR_MS, tz);
@@ -651,8 +651,9 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       };
     }
 
-    // The figures at the end of each hour's row, in their bars' colours: the forecast (amber), and for an
-    // hour that has started today what the panels made first (orange): "7.6 / 8.8".
+    // The figures at the end of each hour's row, in their bars' colours:
+    //   an hour that has started today: what the panels made (orange) / the forecast (amber): "7.6 / 8.8"
+    //   any other hour: the forecast (amber) / its 10% (sky): "8.7 / 6.3", as the day's totals above
     function hourFigures(fc, made) {
       return {
         id: "battmanHourFigures",
@@ -666,13 +667,14 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
           ctx.textBaseline = "middle";
           ch.getDatasetMeta(0).data.forEach((bar, i) => {
             const est = fc[i].est;
+            const p10 = fc[i].p10;
             const act = made[i];
             if (est === null && act === null) return;
             // just past the end of the longer bar
             let x = xs.getPixelForValue(Math.max(est || 0, act || 0)) + 5;
             const parts = act !== null
               ? [[one(act), COL.solar], [" / ", COL.muted], [one(est), COL.forecast]]
-              : [[one(est), COL.forecast]];
+              : [[one(est), COL.forecast], [" / ", COL.muted], [one(p10), COL.forecast10]];
             for (const [text, colour] of parts) {
               ctx.fillStyle = colour;
               ctx.fillText(text, x, bar.y);

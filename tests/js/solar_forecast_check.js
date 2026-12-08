@@ -174,6 +174,17 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
     const nameOf = (col) => names.find((n) => root.getPropertyValue("--battman-" + n).trim() === col) || col;
     const ds = c.data.datasets;
     const nav = r.getElementById("pills");
+    // the figures printed at the rows' ends (hours): catch each fillText on a redraw, joined per row (by y)
+    const rowsText = {};
+    const fill = c.ctx.fillText;
+    c.ctx.fillText = function (t, x, y) {
+      if (c.options.indexAxis === "y" && y > c.chartArea.top && y < c.chartArea.bottom && x > c.chartArea.left) {
+        rowsText[Math.round(y)] = (rowsText[Math.round(y)] || "") + t;
+      }
+      return fill.apply(this, arguments);
+    };
+    c.update("none");
+    c.ctx.fillText = fill;
     return {
       type: c.config.type,
       rows: c.options.indexAxis || "x",
@@ -186,6 +197,7 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
       solid: [].concat(ds[1].backgroundColor).map(nameOf),
       actualColour: nameOf(ds[2].backgroundColor),
       kwhMax: c.scales.kwh.max,
+      figures: Object.keys(rowsText).map(Number).sort((a, b) => a - b).map((y) => rowsText[y]),
       nav: nav.style.display === "none" ? "" : nav.textContent.replace(/\s+/g, " ").trim(),
       saved: JSON.parse(localStorage.getItem("battman.solarForecastChart")),
     };

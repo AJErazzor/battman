@@ -286,8 +286,9 @@ so its options editor shows each as it is.
 - **Bars, one day's hours** (a little extra): tap a day, anywhere in its column, and it opens that day's
   hours as rows, a row an hour over its sun hours (kWh along the bottom): sky up to the 10% and a faded
   amber cap up to the forecast. For today, a thinner orange bar inside it shows what the panels made each
-  hour, so far. Each row's figures are printed at its end: the forecast in amber, and for an hour today that
-  has started, what was made first in orange (`7.6 / 8.8`). **← 7 days** (or tapping **Bars** again) goes
+  hour, so far. Each row's figures are printed at its end: the forecast and its 10% (`8.7 / 6.3`, amber and
+  sky, as the day's totals), or for an hour today that has started, what was made and the forecast
+  (`7.6 / 8.8`, orange and amber). **← 7 days** (or tapping **Bars** again) goes
   back; beside it are that day's forecast and 10% totals.
 - **Entities**: Sigen's and Solcast's own names to start (`solar_power`, `solar_today`, `forecast_today`,
   `forecast_tomorrow`, `forecast_remaining`); change any in the card's
