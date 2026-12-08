@@ -390,8 +390,8 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       const kwh = (v) => (v === null ? "–" : v.toFixed(1));
       nav.innerHTML = `<button class="pill" id="back">← 7 days</button>
         <span class="dayline">${esc(day.label)} ·
-          <b style="color:var(${LINE.forecast.colour})">${kwh(day.est)}</b> /
-          <b style="color:var(${LINE.forecast10.colour})">${kwh(day.p10)}</b> kWh</span>`;
+          <b style="color:var(${LINE.forecast10.colour})">${kwh(day.p10)}</b> /
+          <b style="color:var(${LINE.forecast.colour})">${kwh(day.est)}</b> kWh</span>`;
       nav.style.display = "";
       $("back").onclick = () => {
         barDay = null;
@@ -594,7 +594,7 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
 
     // A tapped day: a row an hour, over its sun hours (the hours down the side, kWh along the bottom).
     // Sky solid up to the 10%, the amber cap on up to the forecast; for today, what the panels made each
-    // hour as a thinner bar in solar's colour. Each row's figures are printed at its end: "forecast / 10%",
+    // hour as a thinner bar in solar's colour. Each row's figures are printed at its end: "10% / forecast",
     // or for an hour today that has started, "made / forecast".
     function hourlyChart(day, tz) {
       const now = Date.now();
@@ -653,7 +653,7 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
 
     // The figures at the end of each hour's row, in their bars' colours:
     //   an hour that has started today: what the panels made (orange) / the forecast (amber): "7.6 / 8.8"
-    //   any other hour: the forecast (amber) / its 10% (sky): "8.7 / 6.3", as the day's totals above
+    //   any other hour: the 10% (sky) / the forecast (amber): "6.3 / 8.7", in the bars' order (as the day's totals above)
     function hourFigures(fc, made) {
       return {
         id: "battmanHourFigures",
@@ -674,7 +674,7 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
             let x = xs.getPixelForValue(Math.max(est || 0, act || 0)) + 5;
             const parts = act !== null
               ? [[one(act), COL.solar], [" / ", COL.muted], [one(est), COL.forecast]]
-              : [[one(est), COL.forecast], [" / ", COL.muted], [one(p10), COL.forecast10]];
+              : [[one(p10), COL.forecast10], [" / ", COL.muted], [one(est), COL.forecast]];
             for (const [text, colour] of parts) {
               ctx.fillStyle = colour;
               ctx.fillText(text, x, bar.y);
