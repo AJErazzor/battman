@@ -11,8 +11,8 @@
 - Header numbers take their line's colour (grey_forecast: the forecasts in grey).
 - Today / 24h / 48h / 7d pills; tap a name under the chart to hide or show a line. Both kept per device.
 - Bars (the Curve / Bars switch, kept per device; default_style, show_style_toggle): a bar a day for 7 days,
-  solid up to the 10% in green / yellow / red against the battery, faded on up to the forecast, today's
-  actual filling it in solar's colour; no legend. Tap a day: its hours (and what the panels made, today).
+  solid up to the 10% and faded on up to the forecast, each part green / yellow / red against the battery,
+  today's actual filling it in solar's colour; no legend. Tap a day: its hours as rows, figures printed.
 - Every colour is a Battman theme colour, and no two lines share one in any Battman theme.
 - To start: Actual / Forecast / 10% / Left / Left 10%; solar, the forecast and its 10% as shaded areas
   (no outline, the forecast a band above the 10%); Now. The extras
@@ -311,9 +311,11 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert [d[0] for d in bars["labels"]] == ["Today", "Mon", "Tue"]
     assert bars["forecast"] == [70, 61.7, 50] and bars["p10"] == [42.5, 37.8, None]
     assert bars["actual"] == [26.8, None, None] and bars["actualColour"] == "orange"   # today's actual
-    # each day by its 10% against the 64 kWh battery: 42.5 and 37.8 nearly (yellow); Tue has no 10%: plain colours
+    # each part by its own figure against the 64 kWh battery: the solid part by the 10% (42.5 and 37.8 nearly:
+    # yellow; Tue has no 10%: plain sky), the faded cap by the forecast (70 fills it: green; 61.7 and 50 nearly)
     assert bars["solid"] == ["yellow", "yellow", "sky"]
-    assert bars["cap"] == ["yellow-border", "yellow-border", "amber-border"]
+    assert bars["cap"] == ["green-border", "yellow-border", "yellow-border"]
+    assert bars["rows"] == "x"                                # the days stand up
     assert bars["kwhMax"] == 80                               # 70 kWh: the next 10
     assert bars["saved"]["style"] == "bars"                   # kept on this device
     # tap Mon: its hours, the forecast only; "← 7 days" and its totals under the header
@@ -321,6 +323,7 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert tm["labels"][0] == "06" and tm["labels"][-1] == "19"   # the sun hours, no empty hour at the end
     assert all(a is None for a in tm["actual"])
     assert tm["solid"] == ["sky"] and tm["cap"] == ["amber-border"]
+    assert tm["rows"] == "y"                                  # the hours lie down: a row an hour
     assert tm["nav"] == "← 7 days Mon · 61.7 / 37.8 kWh"
     assert tm["kwhMax"] == 8                                  # a 7.98 kWh peak hour: the next whole kWh
     assert out["barBack"]["nav"] == "" and out["barBack"]["labels"] == bars["labels"]

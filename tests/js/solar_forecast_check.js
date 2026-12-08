@@ -176,6 +176,7 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
     const nav = r.getElementById("pills");
     return {
       type: c.config.type,
+      rows: c.options.indexAxis || "x",
       seg: [...r.querySelectorAll(".seg button.on")].map((b) => b.textContent),
       labels: c.data.labels,
       sets: ds.map((d) => d.label),

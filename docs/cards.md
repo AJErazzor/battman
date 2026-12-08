@@ -276,17 +276,19 @@ so its options editor shows each as it is.
   `show_style_toggle` (on to start) shows the switch. With the switch off, the card is always
   `default_style`. The header stays the same in both.
 - **Bars, the 7 days**: a bar a day, today and the next six (as far as Solcast's day sensors go). Each bar
-  is solid up to the day's **10%** and faded on up to its **forecast**, coloured by how that 10% compares
-  with the battery: green when it would fill it, yellow when nearly, red when under `tomorrow_red_below` %
-  of it (the same rule as `rate_tomorrow`, whether that's on or not). With no battery capacity to go on, the
-  bars are sky (10%) and amber (forecast). Today's bar fills from the bottom in solar's orange with what the
+  is solid up to the day's **10%** and faded on up to its **forecast**, each part coloured by how its own
+  figure compares with the battery: green when it would fill it, yellow when nearly, red when under
+  `tomorrow_red_below` % of it (the same rule as `rate_tomorrow`, whether that's on or not). So a day whose
+  forecast would fill the battery but whose 10% wouldn't is yellow up to the 10% and faded green above. With
+  no battery capacity to go on, the bars are sky (10%) and amber (forecast). Today's bar fills from the bottom in solar's orange with what the
   panels have made so far (`solar_today`). No legend: the colours say it. The kWh scale goes to the next
   10 above the biggest day.
 - **Bars, one day's hours** (a little extra): tap a day, anywhere in its column, and it opens that day's
-  hours as bars, over its sun hours: sky up to the 10% and a faded amber cap up to the forecast, in kWh for
-  each hour. For today, a narrower orange bar in front of it shows what the panels made each hour, so far.
-  **← 7 days** (or tapping **Bars** again) goes back; beside it are that day's forecast and 10% totals.
-  Hover over or tap an hour for its figures.
+  hours as rows, a row an hour over its sun hours (kWh along the bottom): sky up to the 10% and a faded
+  amber cap up to the forecast. For today, a thinner orange bar inside it shows what the panels made each
+  hour, so far. Each row's figures are printed at its end: the forecast in amber, and for an hour today that
+  has started, what was made first in orange (`7.6 / 8.8`). **← 7 days** (or tapping **Bars** again) goes
+  back; beside it are that day's forecast and 10% totals.
 - **Entities**: Sigen's and Solcast's own names to start (`solar_power`, `solar_today`, `forecast_today`,
   `forecast_tomorrow`, `forecast_remaining`); change any in the card's
   options. W and Wh sensors are converted to kW and kWh. Days 3 to 7 come from the sensors named like
