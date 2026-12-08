@@ -8,7 +8,8 @@ from pathlib import Path
 
 import yaml
 from homeassistant import config as conf_util
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant, ServiceCall
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -315,6 +316,7 @@ async def test_updates_follow_the_price_tick(hass: HomeAssistant, freezer) -> No
     # a mode change on its own pushes too
     await hass.services.async_call("input_select", "select_option",
                                    {"entity_id": "input_select.battman_mode", "option": "Charge"}, blocking=True)
+    await _settle(hass)                                         # let it reach its wait before the clock moves
     await _tick(hass, freezer, seconds=11)
     assert len(_pushes(calls)) == n + 3
 
@@ -336,6 +338,7 @@ async def test_safety_check_turns_off_a_missed_car_stop(hass: HomeAssistant, fre
     # the follow automation misses the stop
     await hass.services.async_call("automation", "turn_off",
                                    {"entity_id": "automation.battman_live_activity_follow"}, blocking=True)
+    await _tick(hass, freezer, minutes=10)                      # a drive
     hass.states.async_set("sensor.ignition", "OFF")
     await _tick(hass, freezer, minutes=1)
     n = len(_pushes(calls))
@@ -365,6 +368,18 @@ async def test_safety_check_leaves_one_started_by_hand(hass: HomeAssistant, free
     assert hass.states.get(SW).state == "on" and len(_pushes(calls)) == n + 1
 
 
+async def _restart_follow(hass):
+    """Start the follow automation the way a Home Assistant start does: switched on
+    while HA is starting, then HA reports it has started."""
+    follow = {"entity_id": "automation.battman_live_activity_follow"}
+    await hass.services.async_call("automation", "turn_off", follow, blocking=True)
+    hass.set_state(CoreState.not_running)
+    await hass.services.async_call("automation", "turn_on", follow, blocking=True)
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await _settle(hass)
+
+
 async def test_follow_checks_the_car_after_a_restart(hass: HomeAssistant, freezer) -> None:
     """The car stopped while Home Assistant was restarting: once it's back up, the switch goes off."""
     await _setup(hass)
@@ -382,8 +397,7 @@ async def test_follow_checks_the_car_after_a_restart(hass: HomeAssistant, freeze
     await _tick(hass, freezer, minutes=3)
     assert hass.states.get(SW).state == "on"                    # the gap the start check closes
 
-    hass.bus.async_fire("homeassistant_started")
-    await _settle(hass)
+    await _restart_follow(hass)
     await _tick(hass, freezer, minutes=2, seconds=1)
     assert hass.states.get(SW).state == "off"
 
@@ -391,6 +405,6 @@ async def test_follow_checks_the_car_after_a_restart(hass: HomeAssistant, freeze
     hass.states.async_set("sensor.ignition", "ON")
     await hass.async_block_till_done()
     assert hass.states.get(SW).state == "on"
-    hass.bus.async_fire("homeassistant_started")
+    await _restart_follow(hass)
     await _tick(hass, freezer, minutes=3)
     assert hass.states.get(SW).state == "on"
