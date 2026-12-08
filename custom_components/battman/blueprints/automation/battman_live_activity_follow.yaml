@@ -8,6 +8,12 @@ blueprint:
     restart it.
 
 
+    Safety check after Home Assistant starts: if the entity is in its "off" state once
+    the delay has passed, the switch is turned off. A change that happened while Home
+    Assistant was restarting is never seen as a change, so without this the Live
+    Activity could be left running (and pushing) all night.
+
+
     Which entity, which states and how long are Battman settings on the Battman
     dashboard (Settings → Notifications). A blank entity means nothing is followed.
     Battman creates this automation for you. Installed and updated by the Battman
@@ -50,15 +56,40 @@ triggers:
     for:
       minutes: "{{ state_attr(settings, 'liveActivityFollowDelay') | int }}"
     id: "off"
+  # the safety check below
+  - trigger: homeassistant
+    event: start
+    id: start
 
 conditions:
-  # coming back from unavailable/unknown isn't a real change (e.g. after a restart)
+  # coming back from unavailable/unknown isn't a real change (e.g. after a restart);
+  # the start trigger has no from_state and is handled in its own branch
   - condition: template
     value_template: >-
-      {{ trigger.from_state is none
+      {{ trigger.id == 'start'
+         or trigger.from_state is none
          or trigger.from_state.state not in ['unavailable', 'unknown'] }}
 
 actions:
-  - action: "homeassistant.turn_{{ trigger.id }}"
-    target:
-      entity_id: !input live_switch
+  - choose:
+      # After a restart: give the entity the usual delay to settle, then turn the
+      # switch off if it's in its "off" state. Off only: a stale "on" reading
+      # right after a restart shouldn't start a Live Activity.
+      - conditions:
+          - condition: trigger
+            id: start
+        sequence:
+          - delay:
+              minutes: "{{ state_attr(settings, 'liveActivityFollowDelay') | int(0) }}"
+          - condition: template
+            value_template: >-
+              {% set e = (state_attr(settings, 'liveActivityFollow') or '') | trim %}
+              {{ e != '' and states(e) == state_attr(settings, 'liveActivityFollowOff') }}
+          - action: homeassistant.turn_off
+            target:
+              entity_id: !input live_switch
+    # the follow itself: on / off as the entity says
+    default:
+      - action: "homeassistant.turn_{{ trigger.id }}"
+        target:
+          entity_id: !input live_switch

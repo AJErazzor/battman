@@ -4,9 +4,16 @@ blueprint:
   name: Battman Live Activity – updates
   author: Battman
   description: >-
-    While the Live Activity switch is on, pushes an update when any of the watched
-    entities change, at most once every few minutes (iOS limits how often a Live
-    Activity can update), plus one trailing push so the latest values always land.
+    While the Live Activity switch is on, pushes one update each time the new 5-minute
+    prices land (the "estimated price" flag goes off), and when the battery mode changes.
+    Battery % rides along with each push. About 12 pushes an hour, well inside the
+    phone app's daily push limit even if it's left on all day.
+
+
+    Safety check: if a follow entity is set (e.g. the car's ignition) and it has been in
+    its hide state for the hide delay since the Live Activity started, the switch is
+    turned off instead of pushing. That catches a missed change, such as the car being
+    turned off while Home Assistant was restarting.
 
 
     Uses the script made from the "Battman Live Activity – push" blueprint. Battman
@@ -31,31 +38,54 @@ blueprint:
           domain:
             - switch
             - input_boolean
+    settings:
+      name: Battman settings
+      description: The sensor holding Battman's settings (the follow entity, its states and delay).
+      default: sensor.battman_parameters
+      selector:
+        entity:
+          domain: sensor
+    price_tick:
+      name: New prices landed
+      description: Pushes when this turns off (Battman's estimated-price flag, off once the new 5-minute prices are in).
+      default: [[map:estimated_price]]
+      selector:
+        entity:
+          domain: binary_sensor
     watch:
-      name: Push when these change
+      name: Also push straight away when these change
       default:
-        - sensor.sigen_plant_battery_state_of_charge
-        - sensor.amber_5min_current_feed_in_price
-        - sensor.amber_5min_current_general_price
         - [[map:mode]]
       selector:
         entity:
           multiple: true
-    min_gap:
-      name: At most every (minutes)
-      default: 2
+    settle:
+      name: Wait before pushing (seconds)
+      description: >-
+        The engine runs on the same price tick and may change the battery mode a moment
+        later; waiting lets that change go out in the same push.
+      default: 10
       selector:
         number:
-          min: 1
-          max: 30
-          unit_of_measurement: min
+          min: 0
+          max: 60
+          unit_of_measurement: s
 
-# single + the delay below = the rate limit; changes during the wait are dropped
-# on purpose, and the trailing push after the wait sends the latest values
+# single: anything that triggers during the wait is dropped on purpose,
+# because the push after the wait reads the latest values anyway
 mode: single
 max_exceeded: silent
 
+variables:
+  settings: !input settings
+  live_switch: !input live_switch
+
 triggers:
+  # the new prices are in
+  - trigger: state
+    entity_id: !input price_tick
+    from: "on"
+    to: "off"
   # to: null -> any state change (including to unavailable, which shows as "—"),
   # but not attribute-only changes
   - trigger: state
@@ -68,14 +98,36 @@ conditions:
     state: "on"
 
 actions:
-  - action: script.turn_on
-    target:
-      entity_id: !input push_script
-    data:
-      variables:
-        alert: false
   - delay:
-      minutes: !input min_gap
+      seconds: !input settle
+
+  # Safety check against the follow entity (blank = not following: skip it).
+  # Off when the entity is in its hide state, has been for the hide delay,
+  # and got there after the Live Activity was turned on (so one started by hand
+  # while the car is parked keeps going).
+  - variables:
+      follow: "{{ (state_attr(settings, 'liveActivityFollow') or '') | trim }}"
+      follow_off: "{{ state_attr(settings, 'liveActivityFollowOff') }}"
+      follow_delay: "{{ state_attr(settings, 'liveActivityFollowDelay') | int(0) }}"
+      follow_stopped: >-
+        {% if follow == '' or states[follow] is none or states[live_switch] is none %}
+          false
+        {% else %}
+          {% set f = states[follow] %}
+          {% set stopped_for = (now() - f.last_changed).total_seconds() %}
+          {{ f.state == follow_off
+             and stopped_for >= follow_delay * 60
+             and f.last_changed > states[live_switch].last_changed }}
+        {% endif %}
+  - if:
+      - condition: template
+        value_template: "{{ follow_stopped }}"
+    then:
+      - action: homeassistant.turn_off
+        target:
+          entity_id: !input live_switch
+      - stop: The followed entity is off, so the Live Activity was turned off
+
   - condition: state
     entity_id: !input live_switch
     state: "on"

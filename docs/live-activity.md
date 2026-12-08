@@ -13,8 +13,8 @@ Nothing to build by hand. On first start Battman creates, from its own blueprint
 |---|---|
 | `script.battman_live_activity_push` | Sends or clears the Live Activity on the chosen phone |
 | `automation.battman_live_activity_on_off` | Push when the switch turns on, clear when off, restart every 7 h (iOS ends them after ~8 h) |
-| `automation.battman_live_activity_updates` | Push when SOC / prices / mode change, at most every 2 min, plus a trailing push |
-| `automation.battman_live_activity_follow` | Flip the switch from another entity (e.g. a car's ignition), if you set one |
+| `automation.battman_live_activity_updates` | One push each time the new 5-minute prices land (`binary_sensor.battman_estimated_price` goes off), 10 s later so an engine mode change goes in the same push; also a push when the battery mode changes. SOC rides along. About 12 pushes an hour |
+| `automation.battman_live_activity_follow` | Flip the switch from another entity (e.g. a car's ignition), if you set one; after Home Assistant starts, turn it off if the entity is in its hide state |
 
 The feed-in spike alert is not part of the Live Activity: it is its own automation (`battman_spike_alert`, see [notifications.md](notifications.md)) and works whether or not the Live Activity is showing.
 
@@ -33,6 +33,22 @@ other Battman setting. You set them on the Battman dashboard under **Settings â†
 Before v0.26.0 these were separate Battman
 entities; updating carries their values over. Before v0.34.0 the phone was its own setting
 (`liveActivityPhone`); it is now the shared notify target.
+
+## Push limit and the car safety check
+
+The Companion app's push service allows about 500 notifications per phone per day
+(it resets at midnight UTC), and once it's used up **every** notification to that phone
+is refused, not just the Live Activity. So the Live Activity pushes on the price tick, not on
+every SOC change: about 300 a day even if it were left on all day.
+
+With a follow entity set, two safety checks stop it running when it shouldn't:
+
+- **On each price tick**: if the entity has been in its hide state for the hide delay,
+  and got there after the Live Activity was turned on, the switch is turned off instead
+  of pushing. One you turn on by hand while the car is parked keeps going.
+- **After Home Assistant starts**: once the hide delay has passed, the switch is turned off
+  if the entity is in its hide state. A car turned off while Home Assistant was restarting
+  is otherwise never seen as a change.
 
 With the notify target on **Off** nothing is sent, so a new install is harmless until you pick one.
 
