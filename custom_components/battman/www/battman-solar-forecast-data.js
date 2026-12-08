@@ -208,6 +208,68 @@ export function tomorrowRating(kwh, capacity, redBelow = 50) {
   return "nearly";
 }
 
+// ---- the Bars style: kWh in bars (a bar a day, or a bar an hour for a tapped day) ----
+
+// The card's two looks: the lines (Curve) and the bars (Bars).
+export const STYLES = [
+  { id: "curve", label: "Curve" },
+  { id: "bars", label: "Bars" },
+];
+export const DEFAULT_STYLE = "curve";
+
+// The whole hours (in HA's time zone) from `from` up to `to`: the start of each, in ms.
+// Adelaide is a half hour off UTC, so its hours start at :30 UTC.
+export function hourStarts(from, to, tz) {
+  const out = [];
+  const off = tzOffsetMs(from, tz);
+  const first = Math.ceil((from + off) / HOUR_MS) * HOUR_MS - off;
+  for (let t = first; t < to; t += HOUR_MS) out.push(t);
+  return out;
+}
+
+// Solcast's forecast as kWh in each hour: [{ t, est, p10 }], one per hour start.
+// points: from forecastPoints (each half hour's average kW, at its middle), so a half hour is kW × 0.5 kWh.
+// An hour with no figure for that key: null (never 0 for "missing").
+export function hourlyForecast(points, hours) {
+  return hours.map((h) => {
+    const inHour = points.filter((p) => p.t >= h && p.t < h + HOUR_MS);
+    const kwh = (key) => {
+      const vals = inHour.map((p) => p[key]).filter((v) => v !== null);
+      if (!vals.length) return null;
+      const sum = vals.reduce((a, b) => a + b, 0) * 0.5;
+      return Math.round(sum * 1000) / 1000;
+    };
+    return { t: h, est: kwh("est"), p10: kwh("p10") };
+  });
+}
+
+// What the panels made in each hour, in kWh, from solar power on the 5-minute grid (kW, from
+// historyOnGrid). Each step is 5 minutes, so it adds kW × 5/60. An hour with no reading at all
+// (the future, or before the history starts): null. The hour under way: what it has made so far.
+export function hourlyActual(times, kw, hours) {
+  const stepShare = STEP_MS / HOUR_MS;
+  return hours.map((h) => {
+    let sum = 0;
+    let n = 0;
+    times.forEach((t, i) => {
+      if (t < h || t >= h + HOUR_MS) return;
+      if (kw[i] === null || kw[i] === undefined) return;
+      sum += kw[i] * stepShare;
+      n += 1;
+    });
+    return n ? Math.round(sum * 1000) / 1000 : null;
+  });
+}
+
+// The top of the kWh axis: the next step above the highest value (a value exactly on a step goes up
+// one more, so the bar never touches the top edge). step: 10 for the days, 1 for the hours. Never below
+// one step.
+export function kwhAxisMax(values, step) {
+  let top = 0;
+  for (const v of values) if (v !== null && v !== undefined && v > top) top = v;
+  return Math.max(step, (Math.floor(top / step) + 1) * step);
+}
+
 // The Today pill's sun hours: the first sun to the last, out to whole hours (in HA's time zone), so
 // the chart isn't half night. "Sun" is any forecast line above 0, or solar
 // actually making power (above OFF_KW), whichever starts earlier and ends later.
