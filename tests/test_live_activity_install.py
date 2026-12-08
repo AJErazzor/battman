@@ -8,7 +8,8 @@ from pathlib import Path
 
 import yaml
 from homeassistant import config as conf_util
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED
+from homeassistant.core import CoreState, HomeAssistant, ServiceCall
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import MockConfigEntry, async_fire_time_changed
@@ -165,7 +166,7 @@ async def test_end_to_end(hass: HomeAssistant, freezer) -> None:
     assert len(spikes) == 1 and spikes[0]["title"] == "⚡ Feed-in spike 15.0c"   # a plain push, with a sound
     assert spikes[0]["data"]["push"]["sound"] == "default" and "live_update" not in spikes[0]["data"]
 
-    freezer.tick(timedelta(minutes=3))                          # let the updates automation's wait finish
+    freezer.tick(timedelta(minutes=3))                          # let any waits finish
     async_fire_time_changed(hass)
     await _settle(hass)
     await hass.services.async_call("switch", "turn_off", {"entity_id": SW}, blocking=True)
@@ -254,4 +255,156 @@ async def test_live_activity_enabled_is_the_master_setting(hass: HomeAssistant) 
     await _settle(hass)
     hass.states.async_set("sensor.ignition", "ON")
     await hass.async_block_till_done()
+    assert hass.states.get(SW).state == "on"
+
+
+async def _tick(hass, freezer, **delta):
+    """Move the clock on and let anything waiting on it run."""
+    freezer.tick(timedelta(**delta))
+    async_fire_time_changed(hass)
+    await _settle(hass)
+
+
+async def _new_prices(hass, freezer):
+    """A 5-minute price tick: the estimated-price flag goes on, then off once the prices land."""
+    hass.states.async_set("binary_sensor.battman_estimated_price", "on")
+    await _settle(hass)
+    hass.states.async_set("binary_sensor.battman_estimated_price", "off")
+    await _settle(hass)
+    await _tick(hass, freezer, seconds=11)                      # past the settle wait
+
+
+def _pushes(calls):
+    return [c for c in calls if c.get("data", {}).get("live_update")]
+
+
+async def test_updates_follow_the_price_tick(hass: HomeAssistant, freezer) -> None:
+    """v0.67.1: one push per price tick (and per mode change), not per battery % change."""
+    await _setup(hass)
+    await _states(hass)
+    hass.states.async_set("binary_sensor.battman_estimated_price", "off")
+    await _set(hass, alertNotifyTarget="test_phone")
+    calls = _phone(hass)
+    await hass.services.async_call("switch", "turn_on", {"entity_id": SW}, blocking=True)
+    await _settle(hass)
+    n = len(_pushes(calls))                                     # the push from turning it on
+
+    # battery % and price changes on their own push nothing
+    hass.states.async_set("sensor.sigen_plant_battery_state_of_charge", "60.0")
+    hass.states.async_set("sensor.amber_5min_current_general_price", "0.2500")
+    await _tick(hass, freezer, minutes=3)
+    assert len(_pushes(calls)) == n
+
+    # new prices land: one push, battery % along with it, and nothing trailing after it
+    await _new_prices(hass, freezer)
+    assert len(_pushes(calls)) == n + 1
+    assert _pushes(calls)[-1]["data"]["progress"] == 60
+    await _tick(hass, freezer, minutes=3)
+    assert len(_pushes(calls)) == n + 1
+
+    # the engine changes the mode just after the tick: still one push, with the new mode
+    hass.states.async_set("binary_sensor.battman_estimated_price", "on")
+    await _settle(hass)
+    hass.states.async_set("binary_sensor.battman_estimated_price", "off")
+    await _settle(hass)
+    await hass.services.async_call("input_select", "select_option",
+                                   {"entity_id": "input_select.battman_mode", "option": "Discharge"}, blocking=True)
+    await _tick(hass, freezer, seconds=11)
+    assert len(_pushes(calls)) == n + 2
+    assert _pushes(calls)[-1]["data"]["notification_icon"] == "mdi:transmission-tower-export"
+
+    # a mode change on its own pushes too
+    await hass.services.async_call("input_select", "select_option",
+                                   {"entity_id": "input_select.battman_mode", "option": "Charge"}, blocking=True)
+    await _settle(hass)                                         # let it reach its wait before the clock moves
+    await _tick(hass, freezer, seconds=11)
+    assert len(_pushes(calls)) == n + 3
+
+
+async def test_safety_check_turns_off_a_missed_car_stop(hass: HomeAssistant, freezer) -> None:
+    """The car turned off and the follow automation missed it (e.g. during a restart):
+    the next price tick turns the Live Activity off instead of pushing."""
+    await _setup(hass)
+    await _states(hass)
+    hass.states.async_set("binary_sensor.battman_estimated_price", "off")
+    await _set(hass, alertNotifyTarget="test_phone")
+    calls = _phone(hass)
+    hass.states.async_set("sensor.ignition", "OFF")
+    await _set(hass, liveActivityFollow="sensor.ignition")
+    hass.states.async_set("sensor.ignition", "ON")
+    await hass.async_block_till_done()
+    assert hass.states.get(SW).state == "on"
+
+    # the follow automation misses the stop
+    await hass.services.async_call("automation", "turn_off",
+                                   {"entity_id": "automation.battman_live_activity_follow"}, blocking=True)
+    await _tick(hass, freezer, minutes=10)                      # a drive
+    hass.states.async_set("sensor.ignition", "OFF")
+    await _tick(hass, freezer, minutes=1)
+    n = len(_pushes(calls))
+    await _new_prices(hass, freezer)                            # off for 1 min only: still pushing
+    assert hass.states.get(SW).state == "on" and len(_pushes(calls)) == n + 1
+    await _tick(hass, freezer, minutes=2)
+    await _new_prices(hass, freezer)                            # off past the 2 min delay: turned off
+    assert hass.states.get(SW).state == "off"
+    assert len(_pushes(calls)) == n + 1
+    assert calls[-1]["message"] == "clear_notification"
+
+
+async def test_safety_check_leaves_one_started_by_hand(hass: HomeAssistant, freezer) -> None:
+    """Car parked long before the Live Activity was turned on by hand: it keeps going."""
+    await _setup(hass)
+    await _states(hass)
+    hass.states.async_set("binary_sensor.battman_estimated_price", "off")
+    await _set(hass, alertNotifyTarget="test_phone")
+    calls = _phone(hass)
+    hass.states.async_set("sensor.ignition", "OFF")
+    await _set(hass, liveActivityFollow="sensor.ignition")
+    await _tick(hass, freezer, minutes=30)
+    await hass.services.async_call("switch", "turn_on", {"entity_id": SW}, blocking=True)
+    await _settle(hass)
+    n = len(_pushes(calls))
+    await _new_prices(hass, freezer)
+    assert hass.states.get(SW).state == "on" and len(_pushes(calls)) == n + 1
+
+
+async def _restart_follow(hass):
+    """Start the follow automation the way a Home Assistant start does: switched on
+    while HA is starting, then HA reports it has started."""
+    follow = {"entity_id": "automation.battman_live_activity_follow"}
+    await hass.services.async_call("automation", "turn_off", follow, blocking=True)
+    hass.set_state(CoreState.not_running)
+    await hass.services.async_call("automation", "turn_on", follow, blocking=True)
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await _settle(hass)
+
+
+async def test_follow_checks_the_car_after_a_restart(hass: HomeAssistant, freezer) -> None:
+    """The car stopped while Home Assistant was restarting: once it's back up, the switch goes off."""
+    await _setup(hass)
+    hass.states.async_set("sensor.ignition", "OFF")
+    await _set(hass, liveActivityFollow="sensor.ignition")
+    hass.states.async_set("sensor.ignition", "ON")
+    await hass.async_block_till_done()
+    assert hass.states.get(SW).state == "on"
+
+    # restart: the sensor comes back from unavailable as OFF, which isn't taken as a change
+    hass.states.async_set("sensor.ignition", "unavailable")
+    await _settle(hass)
+    hass.states.async_set("sensor.ignition", "OFF")
+    await _settle(hass)
+    await _tick(hass, freezer, minutes=3)
+    assert hass.states.get(SW).state == "on"                    # the gap the start check closes
+
+    await _restart_follow(hass)
+    await _tick(hass, freezer, minutes=2, seconds=1)
+    assert hass.states.get(SW).state == "off"
+
+    # and a car that's running after a restart is left alone
+    hass.states.async_set("sensor.ignition", "ON")
+    await hass.async_block_till_done()
+    assert hass.states.get(SW).state == "on"
+    await _restart_follow(hass)
+    await _tick(hass, freezer, minutes=3)
     assert hass.states.get(SW).state == "on"
