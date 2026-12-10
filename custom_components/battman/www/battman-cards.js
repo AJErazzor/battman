@@ -75,20 +75,101 @@ const CARD_OPTIONS = {
     fields: [{ name: "show", label: "Show", default: "both",
       options: [["both", "Generation and demand"], ["generation", "Generation only"], ["demand", "Demand only"]] },
     // v0.44.0 (#63): the same figures as stacked bars, like RenewEconomy's NEM Watch
-    { name: "style", label: "Chart", default: "pie", options: [["pie", "Pies"], ["bar", "Bars"]] }],
+    { name: "style", label: "Chart", default: "pie", options: [["pie", "Pies"], ["bar", "Bars"]] },
+    // v0.68.0: how much room the charts take. Spaced = as before; tight = title and
+    // total on one line, each % once (in the chart where it fits, else in the legend);
+    // compact = tight, with both charts in one card (one chart shown: same as tight)
+    { name: "density", label: "Density", default: "spaced",
+      options: [["spaced", "Spaced"], ["tight", "Tight"], ["compact", "Compact"]] }],
     apply(config, mine) {
       const show = (mine && mine.show) || "both";
       const style = (mine && mine.style) || "pie";
+      const density = (mine && mine.density) || "spaced";
       if (show !== "both" && show !== "generation" && show !== "demand") {
         return { problem: `show: “${show}” isn't one of both, generation, demand.` };
       }
       if (style !== "pie" && style !== "bar") {
         return { problem: `style: “${style}” isn't one of pie, bar.` };
       }
+      if (density !== "spaced" && density !== "tight" && density !== "compact") {
+        return { problem: `density: “${density}” isn't one of spaced, tight, compact.` };
+      }
       let [note, generation, demand] = config.cards;
       if (style === "bar") [generation, demand] = [generation, demand].map((c) => ({ ...c, style: "bar" }));
+
+      // compact with both charts: one battman-pie-pair card holding the two
+      if (density === "compact" && show === "both") {
+        const pair = {
+          type: "custom:battman-pie-pair",
+          // "SA Generation Mix" -> "SA Mix"
+          title: String(generation.title || "").replace(/\s*Generation\b/, ""),
+          style,
+          cards: [generation, demand].map(({ type, ...rest }) => rest),
+        };
+        return { config: { ...config, cards: [note, pair] } };
+      }
+
+      // tight (or compact with one chart, which has nothing to pair with: same as tight)
+      if (density !== "spaced") {
+        [generation, demand] = [generation, demand].map((c) => ({ ...c, density: "tight" }));
+      }
       const cards = show === "both" ? [note, generation, demand] : [note, show === "generation" ? generation : demand];
       return { config: { ...config, cards } };
+    },
+  },
+
+  // Amber forecast table (v0.68.0):
+  //   height  the table box's tallest size in px (the rest scrolls), or auto = no limit, no scrollbar
+  //   hours   only intervals starting within the next N hours (the Now row always shows), or all
+  //   start_at  top, or after_price_grid (opens scrolled to just past the 5-min price card)
+  // They reach the card as button-card variables (bm_height, bm_hours, bm_start_at); the card reads them.
+  amber24hourforecasttable: {
+    fields: [
+      { name: "height", label: "Height (px, or auto for no scrollbar)", default: "550", type: "text" },
+      { name: "hours", label: "Show", default: "all",
+        options: [["all", "Every interval"], ["1", "Next 1 hour"], ["2", "Next 2 hours"], ["3", "Next 3 hours"],
+          ["4", "Next 4 hours"], ["6", "Next 6 hours"], ["8", "Next 8 hours"], ["12", "Next 12 hours"]] },
+      // open scrolled to just past the 5-min price card's 8 periods (only when that
+      // card is visible on the same view; ignored with height: auto, which has no scroll box)
+      { name: "start_at", label: "Start at", default: "top",
+        options: [["top", "Top"], ["after_price_grid", "After the 5-min price card"]] },
+    ],
+    apply(config, mine) {
+      // height: "auto", or a whole number of px (YAML may give 300, "300" or "300px")
+      const rawH = String((mine && mine.height) ?? "550").trim().toLowerCase();
+      let height;
+      if (rawH === "auto") {
+        height = "auto";
+      } else {
+        const px = Number(rawH.replace(/px$/, ""));
+        if (!Number.isFinite(px) || px < 80) {
+          return { problem: `height: “${rawH}” isn't auto or a number of px (80 or more).` };
+        }
+        height = Math.round(px);
+      }
+
+      // hours: "all", or a number of hours ahead (more than 0; halves are fine)
+      const rawHours = String((mine && mine.hours) ?? "all").trim().toLowerCase();
+      let hours;
+      if (rawHours === "all") {
+        hours = "all";
+      } else {
+        hours = Number(rawHours);
+        if (!Number.isFinite(hours) || hours <= 0) {
+          return { problem: `hours: “${rawHours}” isn't all or a number of hours above 0.` };
+        }
+      }
+
+      // start_at: top, or after_price_grid
+      const startAt = String((mine && mine.start_at) ?? "top").trim().toLowerCase();
+      if (startAt !== "top" && startAt !== "after_price_grid") {
+        return { problem: `start_at: “${startAt}” isn't one of top, after_price_grid.` };
+      }
+
+      // hand them to the button-card inside (the card file's first card), keeping any variables it has
+      const [table, ...rest] = config.cards;
+      const variables = { ...(table.variables || {}), bm_height: height, bm_hours: hours, bm_start_at: startAt };
+      return { config: { ...config, cards: [{ ...table, variables }, ...rest] } };
     },
   },
 };
@@ -306,14 +387,31 @@ class BattmanCardEditor extends HTMLElement {
     if (opts) {
       const form = document.createElement("ha-form");
       form.hass = this._hass;
-      form.schema = opts.fields.map((f) => ({ name: f.name, selector: { select: { mode: "dropdown",
-        options: f.options.map(([value, label]) => ({ value, label })) } } }));
+      // a field is a dropdown (options) or, with type: "text", a free text box
+      form.schema = opts.fields.map((f) => {
+        if (f.type === "text") return { name: f.name, selector: { text: {} } };
+        return { name: f.name, selector: { select: { mode: "dropdown",
+          options: f.options.map(([value, label]) => ({ value, label })) } } };
+      });
       form.computeLabel = (sch) => (opts.fields.find((f) => f.name === sch.name) || {}).label || sch.name;
-      form.data = Object.fromEntries(opts.fields.map((f) => [f.name, (this._config && this._config[f.name]) || f.default]));
+      // shown as text (YAML may hold a number, e.g. height: 300)
+      form.data = Object.fromEntries(opts.fields.map((f) => {
+        const mine = this._config && this._config[f.name];
+        return [f.name, mine === undefined || mine === null || mine === "" ? f.default : String(mine)];
+      }));
       form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         const config = { ...this._config, ...ev.detail.value };
-        for (const f of opts.fields) if (config[f.name] === f.default) delete config[f.name];   // defaults stay out of the YAML
+        for (const f of opts.fields) {
+          const v = config[f.name];
+          // defaults (and an emptied text box) stay out of the YAML
+          if (v === undefined || v === null || String(v).trim() === "" || String(v) === f.default) {
+            delete config[f.name];
+            continue;
+          }
+          // a plain number in a text box is saved as a number (height: 300, not "300")
+          if (f.type === "text" && /^\d+$/.test(String(v).trim())) config[f.name] = Number(v);
+        }
         this._config = config;
         this.dispatchEvent(new CustomEvent("config-changed", { detail: { config }, bubbles: true, composed: true }));
       });

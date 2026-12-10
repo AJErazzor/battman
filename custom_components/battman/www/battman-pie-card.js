@@ -11,6 +11,16 @@
  *     same options: slice_gap is the gap between blocks (% of the bar), min_pct_label puts the %
  *     inside a block of at least that many percent (when it fits), and the legend sits under the
  *     bar (or above it with legend: top) as a wrapping row naming every block, small ones too. The total is shown above the bar.
+ *   - density (v0.68.0): spaced (default, everything above unchanged),
+ *     tight or compact. Tight and compact put the title and total on one line, use a thin bar
+ *     or a thick edge-to-edge ring, and show each % exactly once: inside its block / slice
+ *     when the text fits there (measured, not a fixed %), otherwise on that slice's legend
+ *     entry. The label colour is picked per slice (dark text on light colours, light on dark).
+ *     Tight pies: legend beside the ring. Compact pies: legend under the ring, `caption` in the
+ *     hole. `bare: true` draws the chart with no card around it (used by battman-pie-pair).
+ *   - battman-pie-pair (v0.68.0): one card holding two charts (the NEM mix's
+ *     compact density): two rings side by side, or two labelled bars on the same scale with
+ *     one shared legend.
  * Used by the NEM mix card, so Battman needs no extra Marketplace card for it.
  *
  * A dependency-free doughnut chart card for Home Assistant with built-in
@@ -108,6 +118,18 @@ function toWatts(value, unit) {
   return value; // W or unknown → assume W
 }
 
+// Text colour for a label drawn on a slice: dark on light colours, light on dark ones.
+// `rgb` is a computed colour ("rgb(r, g, b)" / "rgba(...)"); unreadable input gets dark text.
+function textOn(rgb) {
+  const m = String(rgb).match(/[\d.]+/g);
+  if (!m || m.length < 3) return "rgba(0,0,0,.78)";
+  const [r, g, b] = m.map(Number);
+  // perceived brightness, 0 (black) .. 1 (white)
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (lum > 0.5) return "rgba(0,0,0,.78)";
+  return "rgba(255,255,255,.92)";
+}
+
 // --- card ------------------------------------------------------------------
 
 class PowerPieCard extends HTMLElement {
@@ -150,6 +172,9 @@ class PowerPieCard extends HTMLElement {
       ? c.legend : "auto";
     c.other_text = c.other_text || "Other";
     c.style = c.style === "bar" ? "bar" : "pie";
+    // density: spaced (today's look) / tight / compact; anything else is spaced
+    c.density = ["tight", "compact"].includes(c.density) ? c.density : "spaced";
+    c.bare = c.bare === true;
     this._include = (c.filter && c.filter.include ? c.filter.include : []).map(compileRule);
     this._exclude = (c.filter && c.filter.exclude ? c.filter.exclude : []).map(compileRule);
     this._groups = new Map();       // group slice id -> its member entity ids
@@ -305,10 +330,71 @@ class PowerPieCard extends HTMLElement {
         flex: 1; display: flex; align-items: center; justify-content: center;
         color: var(--secondary-text-color, #52514e); font-size: 13px;
       }
+
+      /* --- density: tight / compact (v0.68.0) ---
+         The card is as tall as its content (no fixed rows), so these rules come last
+         and override the spaced sizes above. */
+      .dense .body {
+        min-height: 0; container-type: inline-size;
+        padding: 10px 14px 10px; gap: 6px;
+      }
+      .dense.bare .body { padding: 0; }
+      .dense .layout { flex: 0 0 auto; gap: 4px 14px; }
+
+      /* one line: title left, total right */
+      .hdr { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+      .hdr .t {
+        font-size: 16px; font-weight: 500; color: var(--secondary-text-color, #52514e);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .hdr .tot { font-size: 13px; color: var(--secondary-text-color, #52514e); white-space: nowrap; }
+      .hdr .tot b { font-size: 15px; font-weight: 600; color: var(--primary-text-color, #0b0b0b); }
+
+      /* pies: a fixed-size ring drawn edge to edge, thick enough for the % inside */
+      .dense .layout .chart { height: auto; width: 124px; aspect-ratio: 1; flex: 0 0 auto; }
+      .dense.compact .layout .chart { width: 118px; }
+      .dense .arc { stroke-width: 9; }
+      .dense .arc.hot { stroke-width: 9.8; }
+      .dense .center .value {
+        font-size: 13px; font-weight: 500; color: var(--secondary-text-color, #52514e);
+      }
+
+      /* bars: the full width, a thinner track */
+      .dense.bar .layout .chart { width: 100%; aspect-ratio: auto; height: auto; }
+      .dense .bar-track { height: 18px; border-radius: 5px; }
+      .dense .seg .seg-label { font-size: 11px; }
+
+      /* legends: name, then the % only when it isn't shown in the chart */
+      .dense .row { padding: 1px 4px; font-size: 12.5px; gap: 0 6px; }
+      .dense .row .dot { width: 8px; height: 8px; }
+      .dense .legend .row, .dense .legend.hide-val .row { grid-template-columns: 8px auto auto; }
+      .dense .row .pct { min-width: 0; text-align: left; }
+      /* tight pie: the list sits beside the ring, centred in the space left */
+      .dense .layout.p-right { justify-content: flex-start; }
+      .dense .layout.p-right .legend {
+        flex: 0 1 auto; width: auto; max-width: none; margin: 0 auto; justify-content: center;
+      }
+      /* compact pie and tight/compact bars: one wrapping row */
+      .dense.wrap-leg .legend, .dense.wrap-leg .layout.p-bottom .legend {
+        flex: 0 0 auto; flex-direction: row; flex-wrap: wrap; justify-content: center;
+        gap: 0 8px; overflow: visible; width: 100%; min-width: 0; align-self: stretch;
+      }
+      .dense.wrap-leg .row { font-size: 12px; padding: 0 2px; gap: 0 5px; }
+      .dense.compact.wrap-leg:not(.bar) .row { font-size: 11.5px; }
     `;
 
-    this._card = document.createElement("ha-card");
-    if (this._config.title) {
+    const dense = this._config.density !== "spaced";
+    const bar = this._config.style === "bar";
+
+    // bare (inside battman-pie-pair): no card around the chart, the pair draws that
+    this._card = document.createElement(this._config.bare ? "div" : "ha-card");
+    if (dense) {
+      // tight / compact: our own one-line header (title left, total right) replaces ha-card's
+      this._card.classList.add("dense", this._config.density);
+      if (this._config.bare) this._card.classList.add("bare");
+      // compact pies and every dense bar: the legend is one wrapping row under the chart
+      if (bar || this._config.density === "compact") this._card.classList.add("wrap-leg");
+    } else if (this._config.title) {
       this._card.header = this._config.title;
       // Match apexcharts-card's #header__title styling (16px / 500 / secondary-text-color).
       this._card.style.setProperty("--ha-card-header-font-size", "16px");
@@ -319,18 +405,39 @@ class PowerPieCard extends HTMLElement {
     this._body = document.createElement("div");
     this._body.className = "body";
 
-    const bar = this._config.style === "bar";
+    // dense header line (not when bare, and not without a title)
+    this._hdrEl = null;
+    if (dense && !this._config.bare && this._config.title) {
+      this._hdrEl = document.createElement("div");
+      this._hdrEl.className = "hdr";
+      this._hdrEl.innerHTML = `<span class="t"></span><span class="tot"></span>`;
+      this._hdrEl.querySelector(".t").textContent = this._config.title;
+      this._body.append(this._hdrEl);
+    }
+
     if (bar) this._card.classList.add("bar");
     this._layoutEl = document.createElement("div");
-    // a bar's legend goes under it (top: over it; none: hidden), never beside it
-    const place = bar ? ({ top: "top", none: "none" }[this._config.legend] || "bottom") : this._config.legend;
+    // Where the legend goes:
+    //   spaced bar: under it (top: over it; none: hidden), never beside it
+    //   spaced pie: as configured
+    //   tight pie: beside the ring; compact pie: under it (none still hides it)
+    let place;
+    if (this._config.legend === "none") place = "none";
+    else if (bar) place = this._config.legend === "top" ? "top" : "bottom";
+    else if (dense) place = this._config.density === "tight" ? "right" : "bottom";
+    else place = this._config.legend;
     this._layoutEl.className = `layout p-${place}`;
 
     this._chartEl = document.createElement("div");
     this._chartEl.className = "chart";
 
     this._svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    this._svg.setAttribute("viewBox", "-8 -8 58 58");
+    // spaced: room around the ring for the outside % labels; dense: the ring fills the box
+    this._svg.setAttribute("viewBox", dense ? "0 0 42 42" : "-8 -8 58 58");
+    // arcs first, labels after, so a label is never painted under a slice
+    this._arcG = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    this._lblG = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    this._svg.append(this._arcG, this._lblG);
 
     this._centerEl = document.createElement("div");
     this._centerEl.className = "center";
@@ -356,9 +463,21 @@ class PowerPieCard extends HTMLElement {
       this._totalEl.className = "total";
       this._trackEl = document.createElement("div");
       this._trackEl.className = "bar-track";
-      this._chartEl.append(this._totalEl, this._trackEl, this._tooltipEl);
+      // dense: the total is in the header line, not over the bar
+      if (dense) this._chartEl.append(this._trackEl, this._tooltipEl);
+      else this._chartEl.append(this._totalEl, this._trackEl, this._tooltipEl);
     } else {
       this._chartEl.append(this._svg, this._centerEl, this._tooltipEl);
+    }
+
+    // dense: which % labels fit depends on the drawn size, so measure again when it changes
+    // (also covers a card first drawn while hidden, which measures 0 wide)
+    if (this._resizeObs) this._resizeObs.disconnect();
+    this._resizeObs = null;
+    this._rest = new Set();
+    if (dense) {
+      this._resizeObs = new ResizeObserver(() => this._fit());
+      this._resizeObs.observe(this._chartEl);
     }
     this._layoutEl.append(this._chartEl, this._legendEl);
     this._body.append(this._layoutEl, this._emptyEl, this._pausedEl);
@@ -570,9 +689,80 @@ class PowerPieCard extends HTMLElement {
     if (this._config.style === "bar") this._renderBar(model);
     else this._renderPie(model);
 
+    // dense header line: the total on the right
+    if (this._hdrEl) {
+      const tot = this._hdrEl.querySelector(".tot");
+      tot.innerHTML = "";
+      const b = document.createElement("b");
+      b.textContent = model.totalText;
+      tot.append(b, ` ${model.unit}`);
+    }
+
     // --- legend (safe to rebuild: renders never happen while hovered) ---
     this._renderLegend(model);
     this._model = model;
+
+    // dense: decide which % labels fit once the new sizes are laid out
+    if (this._config.density !== "spaced") requestAnimationFrame(() => this._fit());
+  }
+
+  // Dense only. Each % is shown exactly once: inside its block / slice when the text fits
+  // there, otherwise on that slice's legend entry. Labels get dark or light text to suit
+  // their slice's colour. Tells a battman-pie-pair around us what ended up where.
+  _fit() {
+    const model = this._model;
+    if (!model) return;
+    // not laid out yet (hidden tab, collapsed section): keep what we had, the
+    // ResizeObserver calls again once there's a size to measure
+    if (this._chartEl.clientWidth === 0) return;
+
+    const rest = new Set();
+    if (this._config.style === "bar") {
+      const trackW = this._trackEl.clientWidth;
+      for (const s of model.slices) {
+        const el = this._arcs.get(s.id);
+        if (!el) continue;
+        const lbl = el.firstElementChild;
+        lbl.textContent = s.pctText;
+        // the block's final width (it may still be animating towards it)
+        const room = (trackW * parseFloat(el.style.width || "0")) / 100;
+        const fits = lbl.scrollWidth + 4 <= room;
+        lbl.style.visibility = fits ? "" : "hidden";
+        if (fits) lbl.style.color = textOn(getComputedStyle(el).backgroundColor);
+        else rest.add(s.id);
+      }
+    } else {
+      for (const s of model.slices) {
+        const lbl = this._labels.get(s.id);
+        const arc = this._arcs.get(s.id);
+        if (!lbl || !arc) continue;
+        // the slice's length along the ring's centre line, in the same svg units as the
+        // text (the ring's circumference is 100); a little padding at each end
+        const arcLen = Math.max(s.pct - (model.slices.length > 1 ? this._config.slice_gap : 0), 0);
+        // measured while shown-but-invisible: a display:none text measures 0 wide
+        lbl.style.display = "";
+        let fits = false;
+        try {
+          fits = lbl.getBBox().width + 1.2 <= arcLen * 0.97;
+        } catch (e) {
+          fits = false;   // not rendered: treat as not fitting, the legend shows it
+        }
+        lbl.style.visibility = fits ? "" : "hidden";
+        if (fits) lbl.style.fill = textOn(getComputedStyle(arc).stroke);
+        else rest.add(s.id);
+      }
+    }
+    this._rest = rest;
+
+    // the legend shows the % of exactly the slices that have none in the chart
+    for (const row of this._legendEl.children) {
+      const s = model.slices.find((x) => x.id === row.dataset.id);
+      const pct = row.querySelector(".pct");
+      if (s && pct) pct.textContent = rest.has(s.id) ? s.pctText : "";
+    }
+
+    // a battman-pie-pair builds its header total and shared legend from this
+    this.dispatchEvent(new CustomEvent("battman-pie-fit", { detail: { model, rest } }));
   }
 
   // style: bar — blocks laid along one bar, the same slices and gaps as the doughnut's arcs
@@ -641,7 +831,7 @@ class PowerPieCard extends HTMLElement {
         el.setAttribute("stroke-dasharray", "0 100");
         el.setAttribute("stroke-dashoffset", "125");
         this._attachArcEvents(el, s.id);
-        this._svg.appendChild(el);
+        this._arcG.appendChild(el);
         this._arcs.set(s.id, el);
       }
       const len = Math.max(s.pct - GAP, 0.15);
@@ -664,11 +854,24 @@ class PowerPieCard extends HTMLElement {
         lbl.setAttribute("font-size", "4");
         lbl.setAttribute("font-weight", "600");
         lbl.style.pointerEvents = "none";
-        this._svg.appendChild(lbl);
+        // dense: stays invisible until _fit() has measured it
+        if (this._config.density !== "spaced") lbl.style.visibility = "hidden";
+        this._lblG.appendChild(lbl);
         this._labels.set(s.id, lbl);
       }
       const minPctLabel = this._config.min_pct_label ?? 0;
-      if (s.pct >= minPctLabel) {
+      if (this._config.density !== "spaced") {
+        // dense: on the ring's centre line, inside the slice; _fit() shows it only if it
+        // fits there and picks its colour (min_pct_label doesn't apply: fit decides)
+        const midPct = start + s.pct / 2;
+        const angleRad = (((midPct / 100) * 360 - 90) * Math.PI) / 180;
+        lbl.setAttribute("x", (21 + R * Math.cos(angleRad)).toFixed(2));
+        lbl.setAttribute("y", (21 + R * Math.sin(angleRad)).toFixed(2));
+        lbl.setAttribute("font-size", "3.4");
+        lbl.setAttribute("font-weight", "700");
+        lbl.style.display = "";
+        lbl.textContent = s.pctText;
+      } else if (s.pct >= minPctLabel) {
         const midPct = start + s.pct / 2;
         const angleRad = (((midPct / 100) * 360 - 90) * Math.PI) / 180;
         const labelR = R + 9;
@@ -696,15 +899,26 @@ class PowerPieCard extends HTMLElement {
     }
 
     // --- center label ---
-    this._centerEl.querySelector(".value").textContent = model.totalText;
-    this._centerEl.querySelector(".unit").textContent = model.unit;
+    if (this._config.density === "spaced") {
+      this._centerEl.querySelector(".value").textContent = model.totalText;
+      this._centerEl.querySelector(".unit").textContent = model.unit;
+    } else {
+      // dense: the total is in the header line; the hole shows the caption (compact
+      // pair: "Gen" / "Demand") or nothing
+      const cap = this._config.density === "compact" ? this._config.caption || "" : "";
+      this._centerEl.style.display = cap ? "" : "none";
+      this._centerEl.querySelector(".value").textContent = cap;
+      this._centerEl.querySelector(".unit").textContent = "";
+    }
   }
 
   _renderLegend(model) {
     this._legendEl.classList.toggle("hide-val", !!this._config.hide_legend_value);
     this._legendEl.innerHTML = "";
     // a bar's legend names every block (the small ones have no label inside them)
-    const minPctLegend = this._config.min_pct_legend ??
+    // dense: every slice is listed (its % is either in the chart or here)
+    const dense = this._config.density !== "spaced";
+    const minPctLegend = dense ? 0 : this._config.min_pct_legend ??
       (this._config.style === "bar" ? 0 : this._config.min_pct_label ?? 0);
     for (const s of model.slices) {
       if (s.pct < minPctLegend) continue;
@@ -719,7 +933,9 @@ class PowerPieCard extends HTMLElement {
       row.querySelector(".dot").style.background = s.color;
       row.querySelector(".name").textContent = s.name;
       row.querySelector(".val").textContent = `${s.valueText} ${model.unit}`;
-      row.querySelector(".pct").textContent = s.pctText;
+      // dense: the % only for slices whose label didn't fit in the chart last time
+      // (_fit() runs right after this and sets it for the new sizes)
+      row.querySelector(".pct").textContent = !dense || this._rest.has(s.id) ? s.pctText : "";
       row.addEventListener("mouseenter", () => this._highlight(s.id, true));
       row.addEventListener("mouseleave", () => this._highlight(s.id, false));
       if (!s.inert) {
@@ -776,16 +992,192 @@ class PowerPieCard extends HTMLElement {
   }
 
   getCardSize() {
+    if (this._config && this._config.density !== "spaced") return this._config.style === "bar" ? 2 : 3;
     return this._config && this._config.style === "bar" ? 2 : 4;
   }
 
   getGridOptions() {
+    // dense cards are as tall as their content
+    if (this._config && this._config.density !== "spaced") return { columns: 12, rows: "auto", min_columns: 6 };
     if (this._config && this._config.style === "bar") return { columns: 12, rows: "auto", min_columns: 6 };
     return { columns: 12, rows: 4, min_columns: 6, min_rows: 3 };
   }
 }
 
 battmanDefine("battman-pie-card", PowerPieCard);
+
+// --- battman-pie-pair (v0.68.0) ------------------------------------------------
+// One card with two charts: the NEM mix's compact density.
+//   { type: custom:battman-pie-pair, title, style: pie|bar, cards: [ <pie card>, <pie card> ] }
+// Each entry is a battman-pie-card config; its `caption` names it ("Gen", "Demand").
+//   style: pie  the two rings side by side, each with its own legend under it
+//   style: bar  two labelled bars, one per row, on the same scale, one shared legend under both
+// The header total is the first chart's. The charts are drawn bare (no card of their own) at
+// compact density; each tells us (battman-pie-fit) which of its %s didn't fit inside it, and
+// the shared bar legend shows exactly those.
+
+class BattmanPiePair extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: "open" });
+    this._fits = [];   // per chart: { model, rest } from its last battman-pie-fit
+  }
+
+  setConfig(config) {
+    if (!Array.isArray(config.cards) || config.cards.length !== 2) {
+      throw new Error("battman-pie-pair: needs `cards:` with exactly two pie card configs");
+    }
+    this._config = { ...config, style: config.style === "bar" ? "bar" : "pie" };
+    this._build();
+    if (this._hass) this.hass = this._hass;
+  }
+
+  _build() {
+    const bar = this._config.style === "bar";
+    const style = document.createElement("style");
+    style.textContent = `
+      :host { display: block; height: 100%; }
+      ha-card { height: 100%; padding: 10px 14px 10px; box-sizing: border-box; }
+      .hdr { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+      .hdr .t {
+        font-size: 16px; font-weight: 500; color: var(--secondary-text-color, #52514e);
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .hdr .tot { font-size: 13px; color: var(--secondary-text-color, #52514e); white-space: nowrap; }
+      .hdr .tot b { font-size: 15px; font-weight: 600; color: var(--primary-text-color, #0b0b0b); }
+      /* the charts are custom elements (inline by default): make them blocks */
+      battman-pie-card { display: block; min-width: 0; }
+      /* pies: two halves side by side */
+      .halves { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      /* bars: label column + bar column, one row per chart */
+      .rows { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+      .rows .rl { font-size: 12px; color: var(--secondary-text-color, #52514e); }
+      /* the shared bar legend: one wrapping row */
+      .legend {
+        display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; margin-top: 6px;
+      }
+      .row {
+        display: grid; grid-template-columns: 8px auto auto; gap: 0 5px; align-items: center;
+        padding: 0 2px; border-radius: 6px; font-size: 12px; cursor: pointer; user-select: none;
+      }
+      .row:hover { background: var(--secondary-background-color, rgba(127,127,127,.12)); }
+      .row .dot { width: 8px; height: 8px; border-radius: 50%; }
+      .row .name { color: var(--primary-text-color, #0b0b0b); white-space: nowrap; }
+      .row .pct { color: var(--secondary-text-color, #52514e); font-variant-numeric: tabular-nums; }
+    `;
+    const card = document.createElement("ha-card");
+    card.innerHTML = `<div class="hdr"><span class="t"></span><span class="tot"></span></div>`;
+    card.querySelector(".t").textContent = this._config.title || "";
+    this._totEl = card.querySelector(".tot");
+
+    // the two charts, compact and bare
+    this._charts = this._config.cards.map((c, i) => {
+      const el = document.createElement("battman-pie-card");
+      el.setConfig({
+        ...c,
+        style: this._config.style,
+        density: "compact",
+        bare: true,
+        title: undefined,
+        // bars: the pair draws one legend for both
+        legend: bar ? "none" : c.legend,
+      });
+      el.addEventListener("battman-pie-fit", (ev) => {
+        this._fits[i] = ev.detail;
+        this._update();
+      });
+      return el;
+    });
+
+    let body;
+    if (bar) {
+      body = document.createElement("div");
+      body.className = "rows";
+      this._config.cards.forEach((c, i) => {
+        const lab = document.createElement("span");
+        lab.className = "rl";
+        lab.textContent = c.caption || "";
+        body.append(lab, this._charts[i]);
+      });
+      this._legendEl = document.createElement("div");
+      this._legendEl.className = "legend";
+      card.append(body, this._legendEl);
+    } else {
+      body = document.createElement("div");
+      body.className = "halves";
+      body.append(...this._charts);
+      this._legendEl = null;
+      card.append(body);
+    }
+    this.shadowRoot.replaceChildren(style, card);
+    this._fits = [];
+  }
+
+  set hass(hass) {
+    this._hass = hass;
+    if (!this._charts) return;
+    for (const el of this._charts) el.hass = hass;
+  }
+
+  get hass() {
+    return this._hass;
+  }
+
+  // Header total (first chart's) and, for bars, the shared legend
+  _update() {
+    const first = this._fits[0];
+    if (first) {
+      this._totEl.innerHTML = "";
+      const b = document.createElement("b");
+      b.textContent = first.model.totalText;
+      this._totEl.append(b, ` ${first.model.unit}`);
+    }
+    if (!this._legendEl) return;
+
+    // one entry per slice name, in the first chart's order then the second's new ones;
+    // a name in both charts (e.g. rooftop solar) lists the %s that didn't fit, " / " between
+    const entries = new Map();   // name -> { color, pcts: [], ids: [[chart, id]] }
+    this._fits.forEach((fit, i) => {
+      if (!fit) return;
+      for (const s of fit.model.slices) {
+        let e = entries.get(s.name);
+        if (!e) {
+          e = { color: s.color, pcts: [], ids: [] };
+          entries.set(s.name, e);
+        }
+        e.ids.push([i, s.id]);
+        if (fit.rest.has(s.id)) e.pcts.push(s.pctText);
+      }
+    });
+
+    this._legendEl.innerHTML = "";
+    for (const [name, e] of entries) {
+      const row = document.createElement("div");
+      row.className = "row";
+      row.innerHTML = `<span class="dot"></span><span class="name"></span><span class="pct"></span>`;
+      row.querySelector(".dot").style.background = e.color;
+      row.querySelector(".name").textContent = name;
+      row.querySelector(".pct").textContent = e.pcts.join(" / ");
+      // hover lights the slice in every chart that has it; a tap opens the first one's sensor
+      row.addEventListener("mouseenter", () => e.ids.forEach(([i, id]) => this._charts[i]._highlight(id, true)));
+      row.addEventListener("mouseleave", () => e.ids.forEach(([i, id]) => this._charts[i]._highlight(id, false)));
+      if (!e.ids[0][1].startsWith("__")) {
+        row.addEventListener("click", () => this._charts[e.ids[0][0]]._moreInfo(e.ids[0][1]));
+      }
+      this._legendEl.append(row);
+    }
+  }
+
+  getCardSize() {
+    return 3;
+  }
+
+  getGridOptions() {
+    return { columns: 12, rows: "auto", min_columns: 6 };
+  }
+}
+
+battmanDefine("battman-pie-pair", BattmanPiePair);
 
 // --- GUI editor ------------------------------------------------------------
 //

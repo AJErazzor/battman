@@ -17,6 +17,20 @@
 # The first row, Now, is the live price from the 5-minute current-price sensors (Sell as
 # earned, as above), with the SS prediction for the same interval, so SS can be checked
 # against what was charged. It is left out when neither current-price sensor has a number.
+#
+# Card options (set in the card's editor, or in YAML on the card as placed):
+#   height: 550     the table's tallest size in px; the rest scrolls (default 550)
+#   height: auto    no limit: the whole table shows, no scrollbar
+#   hours: 3        only intervals starting within the next 3 hours (default: all)
+#   start_at: after_price_grid
+#                   open scrolled so the row after the 5-min price card's 8 periods sits
+#                   right under Now (only when that card is visible on the same view; not
+#                   with height: auto). A hand scroll is kept for a minute, then it glides
+#                   back. Default: top.
+# They reach this file as button-card variables bm_height / bm_hours / bm_start_at; with
+# none (e.g. this YAML pasted straight onto a view) it opens at the top, 550px, every interval.
+# The Now row is locked under the header, and the table keeps the reader's scroll place
+# when it redraws on a price update: both done by <battman-table-scroll> (loaded by Battman).
 type: horizontal-stack
 cards:
   - type: custom:button-card
@@ -37,6 +51,30 @@ cards:
           const E_NOW_BUY  = 'sensor.amber_5min_current_general_price';
           const sell = states[E_SELL]?.attributes?.Forecasts || [];
           const buy  = states[E_BUY]?.attributes?.Forecasts || [];
+
+          // ── card options (see the top of this file) ──
+          // bm_height: px number, or 'auto' (no max height, no scrollbar). Missing -> 550.
+          const OPT_H = variables?.bm_height ?? 550;
+          const BOX_H = OPT_H === 'auto' ? 'none' : (Number(OPT_H) + 'px');
+          const BOX_SCROLL = OPT_H === 'auto' ? 'visible' : 'auto';
+          // bm_hours: number of hours ahead, or 'all'. Missing -> all.
+          const OPT_HOURS = variables?.bm_hours ?? 'all';
+          const UNTIL = OPT_HOURS === 'all'
+            ? Infinity
+            : Date.now() + Number(OPT_HOURS) * 3600 * 1000;
+          // keep an interval when it starts before the cut-off (a missing time is kept: never hide data silently)
+          const inWindow = it => {
+            const t = Date.parse(it?.start_time || '');
+            if (isNaN(t)) return true;
+            return t < UNTIL;
+          };
+          // bm_start_at: 'after_price_grid' -> the scroll target is the first forecast interval the
+          // 5-min price grid doesn't show (it shows Forecasts 0-7). No target with height: auto (no box).
+          const GRID_PERIODS = 8;
+          const OPT_START = variables?.bm_start_at ?? 'top';
+          const SCROLL_TARGET = (OPT_START === 'after_price_grid' && OPT_H !== 'auto')
+            ? (sell[GRID_PERIODS]?.start_time || '')
+            : '';
           if (!sell.length || !buy.length)
             return '<div style="color:var(--battman-darkred);padding:12px;font-size:14px;background:var(--battman-surface-popup);border-radius:8px;">'
               + 'Missing Amber forecast data. Check sensors:<br>' + E_SELL + '<br>' + E_BUY + '</div>';
@@ -58,7 +96,7 @@ cards:
           const f2 = x => (Object.is(x, -0) ? '-' : '') + x.toFixed(2);
           const DASH = '<td class="at6t-td at6t-time">—</td>';
           const cell = (v, band, shown) => v === null ? DASH
-            : '<td class="at6t-td at6t-price" style="background:var(--battman-' + band(v) + '-soft-bg);color:var(--battman-' + band(v) + ')">' + f2(shown(v)) + 'c</td>';
+            : '<td class="at6t-td at6t-price" style="background-image:linear-gradient(var(--battman-' + band(v) + '-soft-bg),var(--battman-' + band(v) + '-soft-bg));color:var(--battman-' + band(v) + ')">' + f2(shown(v)) + 'c</td>';
           const sellCell = v => cell(v, sellBand, x => (x * -1) * 100);
           const buyCell  = v => cell(v, buyBand, x => x * 100);
 
@@ -74,11 +112,15 @@ cards:
           };
 
           const css = '<style>'
-            + '.at6t-wrap { background:var(--battman-surface-popup); max-height:550px; overflow-y:auto; -webkit-overflow-scrolling:touch; border-radius:8px; }'
-            + '.at6t-tbl { border-collapse:collapse; width:100%; }'
-            + '.at6t-thead { position:sticky; top:0; z-index:1; background:var(--battman-surface-card); }'
+            + '.at6t-wrap { background:var(--battman-surface-popup); max-height:' + BOX_H + '; overflow-y:' + BOX_SCROLL + '; -webkit-overflow-scrolling:touch; border-radius:8px; }'
+            + '.at6t-tbl { border-collapse:separate; border-spacing:0; width:100%; }'   // separate: so the locked Now row paints solid (Chrome)
+            + '.at6t-thead { position:sticky; top:0; z-index:2; background:var(--battman-surface-card); }'
+            // Now row locked under the header (--at6t-head-h is measured by <battman-table-scroll>).
+            // Solid base colour under the price band so rows scrolling under it don't show through;
+            // its 2px bottom line and the blue Now marker are drawn as shadows (collapsed table borders don't move with sticky cells).
+            + '.at6t-now > td { position:sticky; top:var(--at6t-head-h, 32px); z-index:1; background-color:var(--battman-surface-popup); box-shadow:inset 0 -2px 0 var(--battman-border-neutral); }'
             + '.at6t-th { color:var(--battman-text-muted); font-size:13px; font-weight:600; text-transform:uppercase; letter-spacing:0.06em; padding:7px 8px; text-align:left; border-bottom:1px solid var(--battman-border-neutral-soft); }'
-            + '.at6t-tr { border-bottom:1px solid var(--battman-border-neutral-soft); }'
+            + '.at6t-tr > td { border-bottom:1px solid var(--battman-border-neutral-soft); }'   // row lines on the cells (separate borders)
             + '.at6t-td { padding:6px 8px; vertical-align:middle; }'
             + '.at6t-time { color:var(--battman-text-muted); font-size:13px; white-space:nowrap; }'
             + '.at6t-price { color:var(--battman-text-bright); font-size:15px; font-weight:700; white-space:nowrap; }'
@@ -91,23 +133,26 @@ cards:
           const nowSell = num(states[E_NOW_SELL]?.state), nowBuy = num(states[E_NOW_BUY]?.state);
           const hasNow = nowSell !== null || nowBuy !== null;
           const b0 = buy.find(x => x.nem_date === sell[0].nem_date);
-          const nowRow = !hasNow ? '' : '<tr class="at6t-tr at6t-now" style="border-bottom:2px solid var(--battman-border-neutral)">'
-            + '<td class="at6t-td at6t-nowt" style="border-left:2px solid var(--battman-blue);padding-left:6px;color:var(--battman-text-bright);font-size:13px;font-weight:600;white-space:nowrap">Now</td>'
+          const nowRow = !hasNow ? '' : '<tr class="at6t-tr at6t-now">'
+            + '<td class="at6t-td at6t-nowt" style="box-shadow:inset 2px 0 0 var(--battman-blue),inset 0 -2px 0 var(--battman-border-neutral);padding-left:8px;color:var(--battman-text-bright);font-size:13px;font-weight:600;white-space:nowrap">Now</td>'
             + sellCell(nowSell === null ? null : 0 - nowSell) + sellCell(pred(sell[0]))
             + buyCell(nowBuy) + buyCell(b0 ? pred(b0) : null)
             + '</tr>';
 
-          const rows = sell.map((s, idx) => {
+          // only the intervals inside the hours option (all of them by default)
+          const rows = sell.filter(inWindow).map((s, idx) => {
             const b = buy.find(x => x.nem_date === s.nem_date);
             const now = idx === 0 && !hasNow ? ' style="border-left:2px solid var(--battman-blue);padding-left:6px"' : '';
-            return '<tr class="at6t-tr">'
+            return '<tr class="at6t-tr" data-start="' + (s.start_time || '') + '">'
               + '<td class="at6t-td at6t-time"' + now + '>' + when(s.start_time) + '</td>'
               + sellCell(num(s.per_kwh)) + sellCell(pred(s))
               + buyCell(b ? num(b.per_kwh) : null) + buyCell(b ? pred(b) : null)
               + '</tr>';
           }).join('');
 
-          return css + '<div class="at6t-wrap"><table class="at6t-tbl"><thead class="at6t-thead"><tr>'
+          return css + '<div class="at6t-wrap">'
+            + '<battman-table-scroll target="' + SCROLL_TARGET + '"></battman-table-scroll>'
+            + '<table class="at6t-tbl"><thead class="at6t-thead"><tr>'
             + '<th class="at6t-th">Time</th><th class="at6t-th">Sell</th><th class="at6t-th">SS</th>'
             + '<th class="at6t-th">Buy</th><th class="at6t-th">SS</th>'
             + '</tr></thead><tbody>' + nowRow + rows + '</tbody></table></div>';

@@ -6,7 +6,7 @@ Most of these cards read Sigenergy and Amber sensors by name (`sensor.sigen_plan
 
 While **Show help** is on (see [Showing or hiding the guide](../README.md#showing-or-hiding-the-guide)), a **Help** button at the top right of the view puts a "?" on each card. The "?" opens that card's summary from this page.
 
-In the dashboard editor, the cards drawn from Battman's card files (every card here except **House** and **Overrides**) say "There's nothing to set here.", apart from NEM mix's [card options](#nemmix-options). Each has **Convert to plain YAML**: it asks "Convert this copy to plain YAML? It will stop updating with Battman.", then replaces that copy with the card's full YAML, your entities filled in. The copy no longer updates with Battman releases.
+In the dashboard editor, the cards drawn from Battman's card files (every card here except **House** and **Overrides**) say "There's nothing to set here.", apart from the [Amber 24-hour forecast table's](#amber24hourforecasttable-options) and NEM mix's [card options](#nemmix-options). Each has **Convert to plain YAML**: it asks "Convert this copy to plain YAML? It will stop updating with Battman.", then replaces that copy with the card's full YAML, your entities filled in. The copy no longer updates with Battman releases.
 
 | Card | What it is for |
 |---|---|
@@ -293,6 +293,21 @@ The colours use the same bands as the [price grid](#amber5minpricegrid), judged 
 
 The table has a row for each interval in `sensor.amber_billing_interval_forecasts_feed_in_price`, with the buy price matched from `sensor.amber_billing_interval_forecasts_general_price` by interval. Without forecasts it says "Missing Amber forecast data" and names both sensors. If Home Assistant has no time zone set, it says so and points to **Settings → System → General**. Tapping the card does nothing.
 
+The **Now** row stays under the header while the forecast rows scroll beneath it. When the prices update, the table keeps the place you scrolled to.
+
+<a id="amber24hourforecasttable-options"></a>
+### Card options
+
+In the dashboard editor:
+
+| Option | Choices | Starts on |
+|---|---|---|
+| **Height (px, or auto for no scrollbar)** | The table's tallest size in px, 80 or more; the rest scrolls. `auto` shows the whole table with no scrollbar | 550 |
+| **Show** | **Every interval**, or **Next 1 hour** up to **Next 12 hours**: only the intervals starting within that time. The **Now** row always shows | **Every interval** |
+| **Start at** | **Top**, or **After the 5-min price card**: the table opens scrolled so the first interval the [price grid](#amber5minpricegrid) doesn't show sits right under **Now**. It does this only while the price grid is on the same view, and not with a height of `auto`. After you scroll by hand it stays where you put it for a minute, then glides back | **Top** |
+
+In YAML they are `height: 300` (or `height: auto`), `hours: 3` and `start_at: after_price_grid`.
+
 <a id="gauges"></a>
 ## Gauges
 
@@ -337,8 +352,13 @@ In the dashboard editor:
 |---|---|---|
 | **Show** | **Generation and demand**, **Generation only** (just SA Generation Mix) or **Demand only** (just SA Demand Mix) | **Generation and demand** |
 | **Chart** | **Pies**, or **Bars**: each mix as one stacked bar, largest block first, with the total in MW above it | **Pies** |
+| **Density** | **Spaced**, **Tight** or **Compact**: how much room the charts take | **Spaced** |
 
-In **Bars**, a block of 4% or more shows its % inside it when the % fits, and the legend under the bar names every block, small ones too. A choice left on its starting value stays out of the card's YAML; in YAML they are `show: generation` or `show: demand`, and `style: bar`.
+In **Bars**, a block of 4% or more shows its % inside it when the % fits, and the legend under the bar names every block, small ones too.
+
+**Tight** and **Compact** take less height. The title and the total in MW share one line, the bars are thinner, and the pies are thick rings with no labels around them. The legend names every slice, and each % is shown once: inside its slice or block when it fits there, otherwise beside its name in the legend. The % text is dark or light to suit the slice's colour. In **Tight** a pie's legend sits beside it. **Compact** puts both mixes in one card, **SA Mix**: two rings side by side, **Gen** and **Demand** in their middles, or two bars labelled **Gen** and **Demand** with one legend under both. The two mixes always add up to the same total, so the card shows it once. With **Show** on one mix, **Compact** looks like **Tight**.
+
+A choice left on its starting value stays out of the card's YAML; in YAML they are `show: generation` or `show: demand`, `style: bar`, and `density: tight` or `density: compact`.
 
 ### Pointing and pressing
 
