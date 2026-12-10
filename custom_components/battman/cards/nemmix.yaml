@@ -10,6 +10,9 @@
 # OpenNEM integration's region sensor (it finds it itself). If any of them has no value, a
 # line above the pies names them (the pies themselves are drawn by battman-pie-card, which Battman ships). Without
 # OpenNEM installed the sensors don't exist at all: the line says to install it (a Repair says so too).
+#
+# `density: tight` or `density: compact` (default spaced) take less height; see
+# battman-pie-card.js. Compact with both charts draws them in one battman-pie-pair card.
 type: vertical-stack
 cards:
   - type: conditional
@@ -97,6 +100,8 @@ cards:
         %}{% if p %} ({{ p }}){% endif %}</span>{% endif %}
   - type: custom:battman-pie-card
     title: SA Generation Mix
+    # the name in the ring's hole / beside the bar at compact density
+    caption: Gen
     display_unit: MW
     decimals: 1
     legend: auto
@@ -131,6 +136,8 @@ cards:
     hide_legend_value: true
   - type: custom:battman-pie-card
     title: SA Demand Mix
+    # the name in the ring's hole / beside the bar at compact density
+    caption: Demand
     display_unit: MW
     decimals: 1
     legend: auto

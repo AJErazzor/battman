@@ -252,6 +252,7 @@
   }
  },
  "nemmix-demand": {
+  "caption": "Demand",
   "decimals": 1,
   "display_unit": "MW",
   "entities": [
@@ -284,6 +285,7 @@
   "type": "custom:battman-pie-card"
  },
  "nemmix-generation": {
+  "caption": "Gen",
   "decimals": 1,
   "display_unit": "MW",
   "entities": [

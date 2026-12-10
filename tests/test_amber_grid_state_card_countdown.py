@@ -66,15 +66,17 @@ async def _card(hass, card_id):
 
 
 def run_js(jobs, prelude: str = "", env: dict | None = None):
-    """Run button-card [[[ ]]] templates the way button-card does. jobs: [(src, states, entity_id)].
+    """Run button-card [[[ ]]] templates the way button-card does. jobs: [(src, states, entity_id[, variables])].
     All in one node process (same clock). Returns each output, or 'THROW: …'.
     prelude: JS run first (e.g. a script HA loads on every page). env: extra environment for node."""
     progs = []
-    for src, states, ent in jobs:
+    for job in jobs:
+        src, states, ent = job[:3]
+        variables = job[3] if len(job) > 3 else {}     # button-card variables (card options)
         body = src.strip()
         assert body.startswith("[[[") and body.endswith("]]]")
         progs.append("(function(states, entity, hass, user, variables){" + body[3:-3] + "})"
-                     f"({json.dumps(states)}, {json.dumps(states.get(ent))}, {{states: {json.dumps(states)}, config: {{time_zone: {json.dumps(HA_TZ)}}}}}, {{}}, {{}})")
+                     f"({json.dumps(states)}, {json.dumps(states.get(ent))}, {{states: {json.dumps(states)}, config: {{time_zone: {json.dumps(HA_TZ)}}}}}, {{}}, {json.dumps(variables)})")
     script = ("globalThis.window = globalThis;\n" + prelude + "\nconst out = [];\n" + "".join(
         f"try {{ out.push(String({p})); }} catch (e) {{ out.push('THROW: ' + e.message); }}\n" for p in progs)
         + "process.stdout.write(JSON.stringify(out));")
@@ -196,6 +198,9 @@ async def test_pricegrid_missing(hass: HomeAssistant) -> None:
 
 # ── amber24hourforecasttable ─────────────────────────────────────────────────
 
+ROW = '<tr class="at6t-tr" data-start="'      # a forecast row (it carries its interval's start time)
+
+
 def times(html):
     return re.findall(r'<td class="at6t-td at6t-time"[^>]*>([^<—]+)</td>', html)
 
@@ -211,7 +216,7 @@ async def test_forecast_table(hass: HomeAssistant) -> None:
     for n, (sell_p, buy_p) in enumerate(((SELLP, BUYP), ([p * 1.7 - 0.05 for p in SELLP], [p * 0.6 for p in BUYP]))):
         st = price_states(-0.05, 0.2, sell=sell_p, buy=buy_p)
         mine = run_js([(js, st, None)])[0]
-        assert "at6t-tr" in mine and mine.count("<tr class=\"at6t-tr\">") == len(sell_p)
+        assert "at6t-tr" in mine and mine.count(ROW) == len(sell_p)
         # v0.14.0: the time column is the interval start in HA's time zone
         assert times(mine) == [local_label(f["start_time"]) for f in st[SELL_F]["attributes"]["Forecasts"]]
         assert_snapshot(__file__, f"forecast-table-{n}", mine)
@@ -229,7 +234,7 @@ async def test_forecast_table_missing_values(hass: HomeAssistant) -> None:
     st[SELL_F]["attributes"]["Forecasts"][0].pop("per_kwh")                 # no price
     st[BUY_F]["attributes"]["Forecasts"] = st[BUY_F]["attributes"]["Forecasts"][1:]   # no buy row for the first time
     out = run_js([(js, st, None)])[0]
-    first = out.split('<tr class="at6t-tr">')[1]
+    first = out.split(ROW)[1]
     cells = re.findall(r"<td[^>]*>([^<]*)</td>", first)
     assert cells[1] == "—" and cells[3] == "—" and cells[4] == "—"      # Sell price, Buy, Buy SS
     assert cells[2].endswith("c") and "0.00c" not in first           # the Sell SS prediction is real, so it shows
@@ -247,10 +252,11 @@ async def test_forecast_table_now_row(hass: HomeAssistant) -> None:
     now = out.split('<tr class="at6t-tr at6t-now"')[1].split("</tr>")[0]
     cells = re.findall(r"<td[^>]*>([^<]*)</td>", now)
     assert cells[0] == "Now" and cells[1] == "-5.00c" and cells[3] == "20.00c"       # what is being charged now
-    first = re.findall(r"<td[^>]*>([^<]*)</td>", out.split('<tr class="at6t-tr">')[1])
+    first = re.findall(r"<td[^>]*>([^<]*)</td>", out.split(ROW)[1])
     assert cells[2] == first[2] and cells[4] == first[4] and cells[2] != "—"          # the SS prediction for the same interval
-    assert out.index("at6t-now") < out.index('<tr class="at6t-tr">')                    # above the forecast rows
-    assert "border-left:2px solid var(--battman-blue)" in now and "border-left" not in out.split('<tr class="at6t-tr">')[1].split("</tr>")[0]
+    assert out.index("at6t-now") < out.index(ROW)                    # above the forecast rows
+    # the blue Now marker is a shadow (it stays put while the Now row is locked under the header)
+    assert "inset 2px 0 0 var(--battman-blue)" in now and "border-left" not in out.split(ROW)[1].split("</tr>")[0]
 
     # one current price missing: that cell is a dash, the row stays
     gone = price_states(-0.05, 0.2)
@@ -264,8 +270,53 @@ async def test_forecast_table_now_row(hass: HomeAssistant) -> None:
     none[BUY_NOW] = {"state": "unknown", "attributes": {}}
     out = run_js([(js, none, None)])[0]
     assert "at6t-now" not in out
-    assert "border-left:2px solid var(--battman-blue)" in out.split('<tr class="at6t-tr">')[1].split("</tr>")[0]
+    assert "border-left:2px solid var(--battman-blue)" in out.split(ROW)[1].split("</tr>")[0]
 
+
+
+@needs_node
+async def test_forecast_table_options(hass: HomeAssistant) -> None:
+    """v0.68.0: the card's options reach the table as button-card variables (bm_height, bm_hours,
+    bm_start_at); with none it is 550px tall, lists every interval and opens at the top."""
+    js = (await _card(hass, "amber24hourforecasttable"))["config"]["cards"][0]["custom_fields"]["card"]
+    st = price_states(-0.05, 0.2)
+    clock = frozen_clock(START + timedelta(minutes=7))         # 7 minutes into the first interval
+    default, h300, hauto, two_h, grid, grid_auto = run_js([
+        (js, st, None),
+        (js, st, None, {"bm_height": 300}),
+        (js, st, None, {"bm_height": "auto"}),
+        (js, st, None, {"bm_hours": 2}),
+        (js, st, None, {"bm_start_at": "after_price_grid"}),
+        (js, st, None, {"bm_start_at": "after_price_grid", "bm_height": "auto"}),
+    ], prelude=clock, env=PINNED)
+
+    # height: a scroll box of that many px, or no limit and no scrollbar
+    assert "max-height:550px; overflow-y:auto" in default
+    assert "max-height:300px; overflow-y:auto" in h300
+    assert "max-height:none; overflow-y:visible" in hauto
+
+    # hours: only the intervals starting within the next 2 hours (03:00 .. 05:00 UTC); Now stays
+    assert default.count(ROW) == len(SELLP) and two_h.count(ROW) == 5 and "at6t-now" in two_h
+
+    # start_at: the scroll helper is handed the first interval the 5-min price grid doesn't show
+    # (Forecasts[8]); none by default, and none with height: auto (there's no box to scroll)
+    target = (START + timedelta(minutes=30 * 8)).isoformat()
+    assert '<battman-table-scroll target=""></battman-table-scroll>' in default
+    assert f'<battman-table-scroll target="{target}"></battman-table-scroll>' in grid
+    assert f'data-start="{target}"' in grid
+    assert '<battman-table-scroll target=""></battman-table-scroll>' in grid_auto
+
+
+def test_forecast_table_option_wiring() -> None:
+    """The card's editor offers Height, Show and Start at, and Battman loads the scroll helper."""
+    www = Path(__file__).parents[1] / "custom_components/battman/www"
+    cards = (www / "battman-cards.js").read_text()
+    assert "amber24hourforecasttable: {" in cards
+    for v in ("bm_height", "bm_hours", "bm_start_at", '"after_price_grid"'):
+        assert v in cards
+    assert '"table-scroll"' in (www / "battman.js").read_text()
+    scroll = (www / "battman-table-scroll.js").read_text()
+    assert 'battmanDefine("battman-table-scroll"' in scroll and "--at6t-head-h" in scroll
 
 # ── state ────────────────────────────────────────────────────────────────────
 
