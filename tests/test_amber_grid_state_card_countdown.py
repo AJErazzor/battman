@@ -254,7 +254,7 @@ async def test_forecast_table_now_row(hass: HomeAssistant) -> None:
     assert cells[0] == "Now" and cells[1] == "-5.00c" and cells[3] == "20.00c"       # what is being charged now
     first = re.findall(r"<td[^>]*>([^<]*)</td>", out.split(ROW)[1])
     assert cells[2] == first[2] and cells[4] == first[4] and cells[2] != "—"          # the SS prediction for the same interval
-    assert out.index("at6t-now") < out.index(ROW)                    # above the forecast rows
+    assert out.index('<tr class="at6t-tr at6t-now"') < out.index(ROW)      # above the forecast rows
     # the blue Now marker is a shadow (it stays put while the Now row is locked under the header)
     assert "inset 2px 0 0 var(--battman-blue)" in now and "border-left" not in out.split(ROW)[1].split("</tr>")[0]
 
@@ -269,7 +269,7 @@ async def test_forecast_table_now_row(hass: HomeAssistant) -> None:
     del none[SELL_NOW]
     none[BUY_NOW] = {"state": "unknown", "attributes": {}}
     out = run_js([(js, none, None)])[0]
-    assert "at6t-now" not in out
+    assert '<tr class="at6t-tr at6t-now"' not in out          # (the stylesheet still names the class)
     assert "border-left:2px solid var(--battman-blue)" in out.split(ROW)[1].split("</tr>")[0]
 
 
@@ -296,7 +296,7 @@ async def test_forecast_table_options(hass: HomeAssistant) -> None:
     assert "max-height:none; overflow-y:visible" in hauto
 
     # hours: only the intervals starting within the next 2 hours (03:00 .. 05:00 UTC); Now stays
-    assert default.count(ROW) == len(SELLP) and two_h.count(ROW) == 5 and "at6t-now" in two_h
+    assert default.count(ROW) == len(SELLP) and two_h.count(ROW) == 5 and '<tr class="at6t-tr at6t-now"' in two_h
 
     # start_at: the scroll helper is handed the first interval the 5-min price grid doesn't show
     # (Forecasts[8]); none by default, and none with height: auto (there's no box to scroll)
