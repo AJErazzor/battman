@@ -124,9 +124,16 @@ const O = (id) => CORE.OVERRIDES.find((o) => o.id === id);
   C.openEdit(O("buy"), {}); d = lastDlg; d.querySelectorAll("[data-preset]")[0].click();
   T("popup: preset applied", [w.ev(), w.calls.length], [[{ action: "SetAttribute", buyOverrideSOC: 65, buyOverridePrice: 7, buyOverrideAllowReset: false }], 1]);
   w = world(); C.openEdit(O("any"), {}); d = lastDlg; d.querySelector("#s").value = "90"; d.querySelector("#p").value = "12"; d.querySelector("#s").ls.input();
-  T("popup: Buy Anytime cost preview", /to reach 90%/.test(d.querySelector("#costpv").innerHTML), true);
+  // Read-back line: says what the engine will do with the typed values (no live cost figures)
+  T("popup: Buy Anytime read-back", /below.*90%.*12¢ or less.*Not during peak/.test(d.querySelector("#rb").innerHTML.replace(/<[^>]+>/g, "")), true);
   d.querySelector("#calc").click();
   T("popup: cheapest price found, no error", [/Calc error|No forecast|Missing sensor/.test(d.querySelector("#cx").innerHTML), /Buy under/.test(d.querySelector("#cx").innerHTML)], [false, true]);
+  // Buy Override with a negative price: the engine ignores SOC, so the SOC box is emptied and locked
+  w = world(); C.openEdit(O("buy"), {}); d = lastDlg; d.querySelector("#s").value = "60"; d.querySelector("#p").value = "-2"; d.querySelector("#p").ls.input();
+  T("popup: negative buy price locks SOC", [d.querySelector("#s").value, !!d.querySelector("#s").disabled, /at any SOC/.test(d.querySelector("#rb").innerHTML)], ["", true, true]);
+  // Drain with no price does nothing: amber warning
+  w = world(); C.openEdit(O("drain"), {}); d = lastDlg; d.querySelector("#s").value = "20"; d.querySelector("#p").value = ""; d.querySelector("#s").ls.input();
+  T("popup: drain without price warns", /Won't drain without a buy price/.test(d.querySelector("#rb").innerHTML), true);
   w = world({ sellOverrideSOC: 33, sellOverrideAllowReset: false }); C.openEdit(O("sell"), {}); d = lastDlg;
   T("popup: starts from the current settings", [d.querySelector("#s").value, d.querySelector("#r").attrs["data-on"]], [33, "1"]);
   w = world({}, { [TM]: { state: "active", attributes: { finishes_at: new RealDate(NOW + 1800e3).toISOString() } } }); C.openEdit(O("sell"), {}); d = lastDlg;

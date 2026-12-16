@@ -14,7 +14,7 @@
 
 import { AMBER as AMBER_ENT, BattmanCardBase, SIGEN, battmanDefine, battmanMap, battmanPicker, esc, inCardPicker } from "./battman-card-base.js";
 import { helpRegister } from "./battman-help-layer.js";
-import { OVERRIDES, colours, isFalse, isOn, isTrue, money, num, pad2, presetRows, rowHtml, stripHtml } from "./battman-overrides-core.js";
+import { OVERRIDES, READBACK_STYLE, colours, isFalse, isOn, isTrue, money, num, pad2, presetRows, readbackHtml, rowHtml, socLocked, stripHtml } from "./battman-overrides-core.js";
 
 // Battman's own names are replaced by the entity map's when the card starts (run); the rest are named directly.
 const E = {
@@ -37,7 +37,7 @@ const hassNow = () => document.querySelector("home-assistant").hass;
 const fireParams = (d) => hassNow().connection.sendMessage({ type: "fire_event", event_type: EVENT, event_data: { action: "SetAttribute", ...d } });
 const closeDialog = (dlg) => { try { dlg.close(); } catch (e) { /* already closed */ } };
 
-const FL = "font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:5px";
+const FL = "font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:5px;text-align:center";
 const CHL = "font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--battman-text-dim);margin-bottom:6px";
 const CHS = "height:26px;display:inline-flex;align-items:center;gap:5px;padding:0 9px;border-radius:5px;background:var(--battman-surface-card);cursor:pointer;margin:0 5px 5px 0";
 const NUM = "width:100%;box-sizing:border-box;height:37px;background:var(--battman-surface-card);border-radius:6px;color:var(--battman-text-bright);font-weight:800;text-align:center;padding:0 4px;font-family:var(--battman-font,var(--primary-font-family,var(--ha-font-family-body,Roboto,sans-serif)))";
@@ -46,20 +46,8 @@ const BTN = "flex:1;text-align:center;padding:8px 4px;border-radius:6px;font-siz
 const plugStyle = "display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;margin-bottom:10px;box-sizing:border-box;background:transparent;border:1px solid var(--battman-border-neutral)";
 const plugInner = (on) => `<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;color:${on ? "var(--battman-red)" : "var(--battman-text-bright)"}">Plughole</div><div style="font-size:10.5px;font-weight:600;line-height:1.35;color:var(--battman-text-muted)">Drain instead of House Party</div></div><div style="width:44px;height:26px;border-radius:13px;flex:none;position:relative;background:${on ? "var(--battman-red)" : "var(--battman-border-neutral)"}"><div style="position:absolute;top:3px;left:${on ? 21 : 3}px;width:20px;height:20px;border-radius:50%;background:#fff"></div></div>`;
 
-// Cost preview and cheapest-price calculator (Buy Anytime): shared by the row popup and the control centre.
+// Cheapest-price calculator (Buy Anytime): shared by the row popup and the control centre.
 const stateNum = (H, id) => { const x = H.states[id]; return x ? parseFloat(x.state) : NaN; };
-function costPreview(H, el, tgt, price, K) {
-  if (!el) return;
-  const cap = stateNum(H, E.capacity), cur = stateNum(H, E.soc);
-  if (isNaN(cap) || isNaN(cur)) { el.innerHTML = "—"; return; }
-  const gap = tgt - cur;
-  if (tgt <= 0) { el.innerHTML = "set a target SOC to preview cost"; return; }
-  if (gap <= 0.5) { el.innerHTML = "target already met at " + cur.toFixed(0) + "%"; return; }
-  const kwh = gap * (cap / 100);
-  el.innerHTML = price > 0
-    ? `<b style="color:${K.c}">$${(kwh * price / 100).toFixed(2)}</b> to reach ${tgt.toFixed(0)}% <span style="color:var(--battman-text-muted)">(${kwh.toFixed(1)} kWh)</span>`
-    : `${cur.toFixed(0)}% → ${tgt.toFixed(0)}% <span style="color:var(--battman-text-muted)">(${kwh.toFixed(1)} kWh, no price set)</span>`;
-}
 // Works out the price threshold that fills the target (or covers the safety window) by the deadline, writes it into the
 // price box (setPrice) and says what it found in ex. dlSec = seconds until the deadline (0 = none).
 function cheapestPrice(H, ex, tgt, dlSec, K, setPrice, afterFill) {
@@ -123,12 +111,12 @@ function editHtml(o, P, UL) {
     + `<div id="body">`
     + (chips ? `<div style="margin-bottom:10px">${chips}</div>` : "")
     + `<div style="display:flex;gap:8px;margin-bottom:10px">`
-    + input("s", "SOC %", K.c, 'min="0" max="100" step="1" placeholder="off"', K.dim, 18)
-    + input("p", "PRICE ¢", K.c, 'min="0" max="200" step="0.01" placeholder="off"', K.dim, 18)
+    + input("s", o.socLabel, K.c, 'min="0" max="100" step="1" placeholder="off"', K.dim, 18)
+    + input("p", o.priceLabel, K.c, 'min="0" max="200" step="0.01" placeholder="off"', K.dim, 18)
     + `<div style="flex:0.95"><span style="${FL};color:var(--battman-amber)">No Reset</span><div id="r" data-on="0" style="height:37px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:5px;border-radius:6px;cursor:pointer;background:transparent;border:1px solid var(--battman-border-neutral)"><span style="font-size:11px;font-weight:800;color:var(--battman-text-muted)">OFF</span></div></div>`
     + `</div>`
+    + `<div id="rb" style="${READBACK_STYLE}"></div>`
     + (o.id === "drain" ? `<div id="ph" data-on="0" style="${plugStyle}">${plugInner(false)}</div>` : "")
-    + (o.id === "any" ? `<div id="costpv" style="font-size:12px;font-weight:600;line-height:1.5;text-align:center;color:var(--battman-text-dim);min-height:16px;margin-bottom:10px">set a target SOC to preview cost</div>` : "")
     + `<div style="border-top:1px solid var(--battman-border-neutral-soft);padding-top:10px;margin-bottom:10px">`
     + `<div style="${CHL}">Start for</div><div style="margin-bottom:9px">${dchips}</div>`
     + `<div style="${CHL}">Run until</div><div style="margin-bottom:10px">${uchips}</div>`
@@ -235,12 +223,21 @@ function openEdit(o, anchor) {
     else if (t.dataset.a === "pvclose") { pvi = -1; pvShow(false); }
   });
 
-  // cost preview and cheapest price (Buy Anytime)
-  const costPv = () => costPreview(H, Q("costpv"), parseFloat(Q("s").value) || 0, parseFloat(Q("p").value) || 0, K);
-  Q("s").addEventListener("input", costPv);
-  Q("p").addEventListener("input", costPv);
+  // read-back under the boxes, redrawn as you type
+  const rb = () => {
+    const price = parseFloat(Q("p").value) || 0;
+    // Buy Override with a negative price buys at any SOC: lock and empty the SOC box
+    const lock = socLocked(o, price);
+    if (lock) Q("s").value = "";
+    Q("s").disabled = lock;
+    const soc = parseFloat(Q("s").value) || 0;
+    Q("rb").innerHTML = readbackHtml(o, soc, price);
+  };
+  Q("s").addEventListener("input", rb);
+  Q("p").addEventListener("input", rb);
+  // cheapest price (Buy Anytime) writes the price box, so redraw the read-back after it
   if (Q("calc")) Q("calc").addEventListener("click", () =>
-    cheapestPrice(H, Q("cx"), parseFloat(Q("s").value) || 0, secs(), K, (v) => { Q("p").value = v; }, costPv));
+    cheapestPrice(H, Q("cx"), parseFloat(Q("s").value) || 0, secs(), K, (v) => { Q("p").value = v; rb(); }, rb));
 
   // Set / Clear
   Q("set").addEventListener("click", () => {
@@ -278,7 +275,7 @@ function openEdit(o, anchor) {
   Q("p").value = parseFloat(P[o.price]) || "";
   const tm = H.states[E.timer] || {};
   if (tm.state === "active" && tm.attributes && tm.attributes.finishes_at) Q("u").value = L.clk(new Date(tm.attributes.finishes_at));
-  pv(); costPv();
+  pv(); rb();
   if (isFalse(P[o.reset])) lockToggle();
   if (ph && isTrue(P.drainBatteryPlughole)) plugToggle();
 }
@@ -409,7 +406,8 @@ function openTimerSheet(anchor) {
 // ── press-and-hold preview of a saved preset (scene or chip) ─────────────────────────────────
 // The rows come from presetRows (battman-overrides-core.js). Buttons carry data-a="pvclose" / "pvarm" / "pvgo";
 // the popup that shows it handles them. canArm: a scene with a net target (the moon); armed: it is armed now.
-const PV_CSS = '[data-a="apply"],[data-a="ntapply"],[data-preset]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}';
+const PV_CSS = '[data-a="apply"],[data-a="ntapply"],[data-preset]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}'
+  + 'input:disabled{opacity:0.3;cursor:not-allowed}';
 function previewHtml(p, armed, canArm) {
   const v = (p && p.values) || {};
   const keys = Object.keys(v);
@@ -476,10 +474,10 @@ const ntIsBE = (v) => v !== 0 && Math.abs(v) < 0.005;
 const ntFmt = (v) => (v === 0 ? "off" : (ntIsBE(v) ? "Break even" : money(v)));
 const NT = { c: "var(--battman-teal)", d: "var(--battman-teal-border)", w: "var(--battman-teal-wash)", s: "var(--battman-teal-soft-bg)" };
 const NT_BAD = "Buy / sell totals unavailable, so no target can be set";
-const CC_LBL = "font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:5px";
+const CC_LBL = "font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;display:block;margin-bottom:5px;text-align:center";
 const CC_CHS = "height:26px;display:inline-flex;align-items:center;padding:0 9px;border-radius:5px;background:var(--battman-surface-card);cursor:pointer;margin:0 5px 5px 0;font-size:11px;font-weight:800";
 const CC_TIN = "width:100%;box-sizing:border-box;height:37px;background:var(--battman-surface-card);border:1px solid var(--battman-blue-border);border-radius:6px;color:var(--battman-text-bright);font-size:16px;font-weight:800;text-align:center;padding:0 4px;font-family:var(--battman-font,var(--primary-font-family,var(--ha-font-family-body,Roboto,sans-serif)));color-scheme:dark";
-const CC_TLB = "font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--battman-blue);display:block;margin-bottom:5px";
+const CC_TLB = "font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:var(--battman-blue);display:block;margin-bottom:5px;text-align:center";
 const CHEV = `<svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:var(--battman-border-neutral);flex:none"><path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z"/></svg>`;
 const rBox = (lk) => (lk ? lib().lockSvg(AMBER, 15) + `<span style="font-size:11px;font-weight:800;color:${AMBER}">ON</span>` : `<span style="font-size:11px;font-weight:800;color:var(--battman-text-muted)">OFF</span>`);
 
@@ -560,11 +558,11 @@ function openControl(anchor) {
     const calcBlock = o.id === "any"
       ? `<div data-a="calc" data-i="${i}" style="width:100%;box-sizing:border-box;height:40px;border-radius:7px;cursor:pointer;background:var(--battman-purple-soft-bg);border:1px solid ${K.dim};color:${K.c};font-size:12px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:8px"><svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:${K.c}"><path d="M13 2 3 14h7l-1 8 10-12h-7z"/></svg>Calculate cheapest price</div>`
         + `<div id="cx-any" style="font-size:11px;font-weight:600;line-height:1.5;color:var(--battman-text-dim);text-align:center;min-height:15px;margin-bottom:10px"></div>` : "";
-    const costBlock = o.id === "any" ? `<div id="costpv-any" style="font-size:12px;font-weight:600;line-height:1.5;text-align:center;color:var(--battman-text-dim);min-height:16px;margin-bottom:10px">set a target SOC to preview cost</div>` : "";
     const body = `<div id="b${i}" style="max-height:0;overflow:hidden;transition:max-height .25s ease"><div style="padding:2px 12px 12px">`
       + (chips ? `<div style="margin-bottom:10px">${chips}</div>` : "")
-      + `<div style="display:flex;gap:8px;margin-bottom:10px">${numBox("s", "SOC %", 100, 1)}${numBox("p", "PRICE ¢", 200, 0.01)}${noReset}</div>`
-      + plugRow + costBlock + timerBlock(i, "0") + calcBlock
+      + `<div style="display:flex;gap:8px;margin-bottom:10px">${numBox("s", o.socLabel, 100, 1)}${numBox("p", o.priceLabel, 200, 0.01)}${noReset}</div>`
+      + `<div id="rb${i}" style="${READBACK_STYLE}"></div>`
+      + plugRow + timerBlock(i, "0") + calcBlock
       + `<div id="svm${i}" style="text-align:center;min-height:0;margin-bottom:2px"></div>`
       + `<div style="display:flex;gap:6px"><div data-a="clear" data-i="${i}" style="${BTN};background:transparent;color:var(--battman-text-muted);border:1px solid var(--battman-border-neutral)">Clear</div>`
       + `<div data-a="panelsave" data-i="${i}" style="${BTN};background:transparent;color:var(--battman-green);border:1px solid var(--battman-green-border-light)">Save</div>`
@@ -692,6 +690,21 @@ function openControl(anchor) {
   };
   const expand = (b) => { if (b) b.style.maxHeight = (b.scrollHeight + 4) + "px"; };
   const collapseAll = () => { ["b99", ...OVERRIDES.map((o, i) => "b" + i)].forEach((id) => { const b = q("#" + id); if (b) b.style.maxHeight = "0px"; }); };
+  // read-back under panel i's boxes, redrawn as you type (same rules as the tap popup)
+  const rbPanel = (i) => {
+    const o = OVERRIDES[i];
+    const s = q("#s" + i);
+    const price = parseFloat(q("#p" + i).value) || 0;
+    // Buy Override with a negative price buys at any SOC: lock and empty the SOC box
+    const lock = socLocked(o, price);
+    if (lock) s.value = "";
+    s.disabled = lock;
+    const soc = parseFloat(s.value) || 0;
+    q("#rb" + i).innerHTML = readbackHtml(o, soc, price);
+    // an open panel grows with its read-back (panels open by max-height)
+    const b = q("#b" + i);
+    if (b && b.style.maxHeight && b.style.maxHeight !== "0px") expand(b);
+  };
   const fillPanel = (i) => {
     const o = OVERRIDES[i];
     q("#s" + i).value = val(o.soc) || "";
@@ -703,7 +716,7 @@ function openControl(anchor) {
       if (r && (r.getAttribute("data-on") === "1") !== DRAFT.locked) lockToggle(r);
     }
     pv(i);
-    if (o.id === "any") costPreview(H, q("#costpv-any"), parseFloat(q("#s" + i).value) || 0, parseFloat(q("#p" + i).value) || 0, colours(o));
+    rbPanel(i);
   };
   const fillNet = () => { const t = q("#t99"), u = q("#u99"); if (t) t.value = TDUR; if (u) u.value = TUNT; pv(99); ntShow(); };
   const render = () => {
@@ -795,8 +808,8 @@ function openControl(anchor) {
     },
     calc(t) {
       const i = +t.dataset.i, o = OVERRIDES[i];
-      cheapestPrice(hassNow(), q("#cx-any"), parseFloat(q("#s" + i).value) || 0, timerSecShared(), colours(o), (v) => { q("#p" + i).value = v; },
-        () => costPreview(H, q("#costpv-any"), parseFloat(q("#s" + i).value) || 0, parseFloat(q("#p" + i).value) || 0, colours(o)));
+      cheapestPrice(hassNow(), q("#cx-any"), parseFloat(q("#s" + i).value) || 0, timerSecShared(), colours(o), (v) => { q("#p" + i).value = v; rbPanel(i); },
+        () => rbPanel(i));
     },
     set(t) {
       const i = +t.dataset.i, o = OVERRIDES[i];
@@ -917,9 +930,7 @@ function openControl(anchor) {
     const i = +t.dataset.i;
     if (k === "tdur") { TDUR = t.value; if (t.value) { TUNT = ""; q("#u" + i).value = ""; } pv(i); }
     else if (k === "tunt") { TUNT = t.value; if (t.value) { TDUR = ""; q("#t" + i).value = ""; } pv(i); }
-    else if (k === "cost") {
-      if (OVERRIDES[i].id === "any") costPreview(H, q("#costpv-any"), parseFloat(q("#s" + i).value) || 0, parseFloat(q("#p" + i).value) || 0, colours(OVERRIDES[i]));
-    } else if (k === "nin0") { if (t.value) q("#snu").value = ""; }
+    else if (k === "cost") rbPanel(i); else if (k === "nin0") { if (t.value) q("#snu").value = ""; }
     else if (k === "nin1") { if (t.value) q("#snt").value = ""; }
   });
   // hold the net target's - / + to repeat, faster the longer it's held

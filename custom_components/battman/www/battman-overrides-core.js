@@ -5,21 +5,27 @@
 //   stripHtml(attrs, states, E)       the 52px strip: No reset chip, armed scene, Plughole, Net Target readout
 //   rowHtml(override, attrs, states, E)   one 60px row (SOC, price, cost, preset name, lock)
 //   E = the entity names: { soc, capacity, sellTotal, buyTotal }
+//   readbackHtml(override, soc, price)   the plain-words line under the edit popup's SOC / price boxes
 
 import { esc } from "./battman-card-base.js";
 
 // One entry per override. Colours come from the hue name: --battman-<hue>, -border, -wash, -border-soft, -soft-bg.
 export const OVERRIDES = [
   { id: "sell", name: "Sell Override", helpSoc: "Fixed battery level to sell down to, overriding the normal time-based curve. Setting 100% means no selling at all.", helpPrice: "Minimum sell price — energy only sold if price is above this value.", label: "SELL<br>OVERRIDE", hue: "green", soc: "sellOverrideSOC", price: "sellOverridePrice",
-    reset: "sellOverrideAllowReset", pin: "sellOverridePinned", dir: "down", money: "EARN", specialAt: 100, specialDesc: "NO SELLING" },
-  { id: "sellsolar", name: "Sell Solar", helpSoc: "Battery level threshold for solar selling, overriding the normal time-based curve.", helpPrice: "Minimum sell price — solar only sold if price is above this value.", label: "SELL<br>SOLAR", hue: "orange", soc: "sellSolarSOC", price: "sellSolarPrice",
-    reset: "sellSolarAllowReset", pin: "sellSolarPinned", dir: "down", money: "EARN", specialAt: 0, specialDesc: "" },
+    reset: "sellOverrideAllowReset", pin: "sellOverridePinned", dir: "down", money: "EARN", specialAt: 100, specialDesc: "NO SELLING",
+    socLabel: "Down to %", priceLabel: "At or above ¢" },
+  { id: "sellsolar", name: "Sell Solar", helpSoc: "Battery level threshold for solar selling, overriding the normal time-based curve.", helpPrice: "Minimum sell price — solar only sold if price is above this value. Leave it blank to sell at any price, even negative.", label: "SELL<br>SOLAR", hue: "orange", soc: "sellSolarSOC", price: "sellSolarPrice",
+    reset: "sellSolarAllowReset", pin: "sellSolarPinned", dir: "down", money: "EARN", specialAt: 0, specialDesc: "",
+    socLabel: "Down to %", priceLabel: "Above ¢" },
   { id: "buy", name: "Buy Override", helpSoc: "Fixed battery level to buy up to, overriding the normal time-based curve.", helpPrice: "Maximum buy price — energy only bought if price is below this value.", label: "BUY<br>OVERRIDE", hue: "yellow", soc: "buyOverrideSOC", price: "buyOverridePrice",
-    reset: "buyOverrideAllowReset", pin: "buyOverridePinned", dir: "up", money: "COST", specialAt: 0, specialDesc: "", allowNegative: true },
-  { id: "any", name: "Buy Anytime", helpSoc: "Target battery level to charge up to at any time, ignoring the time-based curve.", helpPrice: "Maximum buy price — energy only bought if price is below this value.", label: "BUY<br>ANYTIME", hue: "purple", soc: "buyAnytimeSOC", price: "buyAnytimePrice",
-    reset: "buyAnytimeAllowReset", pin: "buyAnytimePinned", dir: "up", money: "COST", specialAt: 0, specialDesc: "" },
-  { id: "drain", name: "Drain Battery", helpSoc: "Fixed battery level to drain down to — the house runs off the battery with solar off until this level, then the override clears.", helpPrice: "Only drain while price is below this value (kept for consistency; drain is a manual mode).", label: "DRAIN<br>BATTERY", hue: "red", soc: "drainBatterySOC", price: "drainBatteryPrice",
-    reset: "drainBatteryAllowReset", pin: "drainBatteryPinned", dir: "down", money: "COST", specialAt: 100, specialDesc: "NO DRAINING" },
+    reset: "buyOverrideAllowReset", pin: "buyOverridePinned", dir: "up", money: "COST", specialAt: 0, specialDesc: "", allowNegative: true,
+    socLabel: "Up to %", priceLabel: "At or below ¢" },
+  { id: "any", name: "Buy Anytime", helpSoc: "Target battery level to charge up to at any time, ignoring the time-based curve.", helpPrice: "Maximum buy price — energy only bought if price is at or below this value. Needs both SOC and price, and never buys during peak tariff.", label: "BUY<br>ANYTIME", hue: "purple", soc: "buyAnytimeSOC", price: "buyAnytimePrice",
+    reset: "buyAnytimeAllowReset", pin: "buyAnytimePinned", dir: "up", money: "COST", specialAt: 0, specialDesc: "",
+    socLabel: "Up to %", priceLabel: "At or below ¢" },
+  { id: "drain", name: "Drain Battery", helpSoc: "Fixed battery level to drain down to — the house runs off the battery with solar off until this level, then the override clears.", helpPrice: "Only drain while the buy price is below this value. Needed: without a price, Drain does nothing.", label: "DRAIN<br>BATTERY", hue: "red", soc: "drainBatterySOC", price: "drainBatteryPrice",
+    reset: "drainBatteryAllowReset", pin: "drainBatteryPinned", dir: "down", money: "COST", specialAt: 100, specialDesc: "NO DRAINING",
+    socLabel: "Down to %", priceLabel: "Buy below ¢" },
 ];
 export const colours = (o) => {
   const v = `var(--battman-${o.hue}`;
@@ -186,6 +192,71 @@ export function stripHtml(a, states, E) {
     + `<div class="strip-in"><div style="display:flex;align-items:center;gap:10px;min-width:0">`
     + `<div style="font-size:11px;font-weight:800;letter-spacing:0.14em;color:${lcolor};white-space:nowrap;flex:none">${label}</div>${armChip}${plugChip}</div>`
     + `${lockChip}${netRight}</div></div>`;
+}
+
+// ── read-back: what the typed SOC / price will make the engine do ────────────────────────────
+// Plain dim text under the edit boxes (tap popup and control centre). The wording follows the engine's
+// own checks (battman_engine_decide.yaml, sellReason / buyReason), including the combinations it ignores:
+// those get an amber line saying what to fill in. Key values are bold in the override's colour.
+
+// The style of the read-back line: same look as the popup's other plain hint lines, left-aligned with the
+// section headings; text-wrap:pretty stops a lone word dangling on a second line.
+export const READBACK_STYLE = "font-size:12px;font-weight:600;line-height:1.35;text-align:left;text-wrap:pretty;"
+  + "color:var(--battman-text-dim);margin:-2px 0 10px";
+
+// Buy Override with a negative price buys at any SOC, so its SOC box is locked (and saved as 0)
+export const socLocked = (o, price) => !!o.allowNegative && price < 0;
+
+// soc, price = the numbers typed (0 = blank).
+export function readbackHtml(o, soc, price) {
+  const K = colours(o);
+  const b = (t) => `<b style="color:${K.c}">${t}</b>`;
+  const warn = (t) => `<b style="color:var(--battman-amber)">${t}</b>`;
+  const S = soc.toFixed(0) + "%";
+  const P = (price < 0 ? "−" : "") + parseFloat(Math.abs(price).toFixed(2)) + "¢";
+  const hasS = soc > 0;
+  const hasP = price > 0;
+
+  // a negative price only means something on Buy Override
+  if (price < 0 && !o.allowNegative) return warn("The price can't be negative here.");
+  if (!hasS && !hasP && price === 0) return "Off. The curve decides.";
+
+  if (o.id === "sell") {
+    if (soc >= 100) return `${b("No selling.")} Spike rules still apply.`;
+    if (hasS && hasP) return `Sells while battery is ${b("above " + S)} &amp; sell price ${b(P + " or more")}.`;
+    if (hasP) return `Sells down to ${b("curve SOC")} when sell price is ${b(P + " or more")}.`;
+    return `Sells while battery is ${b("above " + S)} &amp; sell price hits ${b("curve")}.`;
+  }
+
+  if (o.id === "sellsolar") {
+    // the engine sells solar only while battery is ABOVE the %, so 100% never sells
+    if (soc >= 100) return b("No solar selling.");
+    if (hasS && hasP) return `Sells solar while battery is ${b("above " + S)} &amp; price ${b("above " + P)}.`;
+    if (hasS) return `Sells solar while battery is ${b("above " + S)} at ${b("any price, even negative")}.`;
+    return warn("Won't sell solar without a Down to %. Enter one, e.g. 60.");
+  }
+
+  if (o.id === "buy") {
+    if (price < 0) return `Buys whenever buy price is ${b(P + " or less")}, at any SOC.`;
+    if (hasS && hasP) return `Buys while battery is ${b("up to " + S)} &amp; buy price is ${b(P + " or less")}.`;
+    if (hasP) return `Buys up to ${b("curve SOC")} when buy price is ${b(P + " or less")}.`;
+    return `Buys up to ${b(S)} when buy price hits ${b("curve")}.`;
+  }
+
+  if (o.id === "any") {
+    if (!hasS) return warn("Won't buy without an Up to %. Enter one, e.g. 80.");
+    if (!hasP) return warn("Won't buy without a price. Enter one, e.g. 8.");
+    // a setting, not a live readout: no cost / kWh (they change with the SOC every minute)
+    return `Buys while battery is ${b("below " + S)} &amp; buy price is ${b(P + " or less")}. Not during peak.`;
+  }
+
+  if (o.id === "drain") {
+    if (soc >= 100) return b("No draining.");
+    if (!hasP) return warn("Won't drain without a buy price. Enter one, e.g. 8.");
+    if (hasS) return `Drain battery while it's ${b("above " + S)} &amp; buy price is ${b("under " + P)}.`;
+    return `Drain battery to ${b("curve SOC")} while buy price is ${b("under " + P)}.`;
+  }
+  return "";
 }
 
 // ── one 60px override row ────────────────────────────────────────────────────────────────────
