@@ -390,6 +390,26 @@ const O = (id) => CORE.OVERRIDES.find((o) => o.id === id);
 T("core: five overrides, in the dock's order", CORE.OVERRIDES.map((o) => o.id), ["sell", "sellsolar", "buy", "any", "drain"]);
 T("core: only Buy takes a negative price", CORE.OVERRIDES.filter((o) => o.allowNegative).map((o) => o.id), ["buy"]);
 
+// read-back lines where overrides interact (the engine's buy checks, battman_engine_decide.yaml)
+{
+  // plain text of a read-back line
+  const rbText = (id, soc, price, a) => CORE.readbackHtml(O(id), soc, price, a).replace(/<[^>]+>/g, "");
+  T("core rb: positive buy override still buys negative",
+    rbText("buy", 1, 0, {}), "Buys up to 1% when buy price hits Price Curve. Always buys negative.");
+  T("core rb: negative buy override, other negatives are House Party",
+    rbText("buy", 0, -100, {}), "Buys whenever buy price is −100¢ or less, at any SOC. Other negatives: House Party.");
+  T("core rb: negative buy override with Drain + Plughole",
+    /Other negatives: Drain \(Plughole\), then House Party\.$/.test(rbText("buy", 0, -100, { drainBatteryPlughole: "true", drainBatteryPrice: 10 })), true);
+  T("core rb: Plughole without a Drain price is House Party",
+    /Other negatives: House Party\.$/.test(rbText("buy", 0, -100, { drainBatteryPlughole: true, drainBatteryPrice: 0 })), true);
+  T("core rb: Buy Anytime is ignored while a Buy Override is on",
+    /Ignored while Buy Override is on\.$/.test(rbText("any", 80, 8, { buyOverrideSOC: 1, buyOverridePrice: 0 })), true);
+  T("core rb: Buy Anytime without a Buy Override has no warning",
+    /Ignored/.test(rbText("any", 80, 8, {})), false);
+  T("core rb: SOC Curve wording", rbText("drain", 0, 10, {}), "Drain battery to SOC Curve while buy price is under 10¢.");
+  T("core rb: both blank", rbText("sell", 0, 0, {}), "Off. The Curves decide.");
+}
+
 // to a file (argv[2]): a large write to a pipe can be cut off by process.exit
 fs.writeFileSync(process.argv[2], JSON.stringify({ snapshots, results }));
 process.exit(0);

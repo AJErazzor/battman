@@ -5,7 +5,8 @@
 //   stripHtml(attrs, states, E)       the 52px strip: No reset chip, armed scene, Plughole, Net Target readout
 //   rowHtml(override, attrs, states, E)   one 60px row (SOC, price, cost, preset name, lock)
 //   E = the entity names: { soc, capacity, sellTotal, buyTotal }
-//   readbackHtml(override, soc, price)   the plain-words line under the edit popup's SOC / price boxes
+//   readbackHtml(override, soc, price, attrs)   the plain-words line under the edit popup's SOC / price boxes
+//                                     (attrs = the other overrides' settings, for the lines where they interact)
 
 import { esc } from "./battman-card-base.js";
 
@@ -207,8 +208,9 @@ export const READBACK_STYLE = "font-size:12px;font-weight:600;line-height:1.35;t
 // Buy Override with a negative price buys at any SOC, so its SOC box is locked (and saved as 0)
 export const socLocked = (o, price) => !!o.allowNegative && price < 0;
 
-// soc, price = the numbers typed (0 = blank).
-export function readbackHtml(o, soc, price) {
+// soc, price = the numbers typed (0 = blank). a = the parameters sensor's attributes: Buy Override reads
+// Drain + Plughole, Buy Anytime reads Buy Override (the engine checks those first).
+export function readbackHtml(o, soc, price, a = {}) {
   const K = colours(o);
   const b = (t) => `<b style="color:${K.c}">${t}</b>`;
   const warn = (t) => `<b style="color:var(--battman-amber)">${t}</b>`;
@@ -219,13 +221,13 @@ export function readbackHtml(o, soc, price) {
 
   // a negative price only means something on Buy Override
   if (price < 0 && !o.allowNegative) return warn("The price can't be negative here.");
-  if (!hasS && !hasP && price === 0) return "Off. The curve decides.";
+  if (!hasS && !hasP && price === 0) return "Off. The Curves decide.";
 
   if (o.id === "sell") {
     if (soc >= 100) return `${b("No selling.")} Spike rules still apply.`;
     if (hasS && hasP) return `Sells while battery is ${b("above " + S)} &amp; sell price ${b(P + " or more")}.`;
-    if (hasP) return `Sells down to ${b("curve SOC")} when sell price is ${b(P + " or more")}.`;
-    return `Sells while battery is ${b("above " + S)} &amp; sell price hits ${b("curve")}.`;
+    if (hasP) return `Sells down to ${b("SOC Curve")} when sell price is ${b(P + " or more")}.`;
+    return `Sells while battery is ${b("above " + S)} &amp; sell price hits ${b("Price Curve")}.`;
   }
 
   if (o.id === "sellsolar") {
@@ -237,24 +239,35 @@ export function readbackHtml(o, soc, price) {
   }
 
   if (o.id === "buy") {
-    if (price < 0) return `Buys whenever buy price is ${b(P + " or less")}, at any SOC.`;
-    if (hasS && hasP) return `Buys while battery is ${b("up to " + S)} &amp; buy price is ${b(P + " or less")}.`;
-    if (hasP) return `Buys up to ${b("curve SOC")} when buy price is ${b(P + " or less")}.`;
-    return `Buys up to ${b(S)} when buy price hits ${b("curve")}.`;
+    if (price < 0) {
+      // between this price and 0 the engine runs House Party (solar off, no charging);
+      // with Drain + Plughole set, Drain takes those prices first until it reaches its own SOC
+      const plug = isTrue(a.drainBatteryPlughole) && num(a.drainBatteryPrice) > 0;
+      const other = plug ? " Other negatives: Drain (Plughole), then House Party." : " Other negatives: House Party.";
+      return `Buys whenever buy price is ${b(P + " or less")}, at any SOC.${other}`;
+    }
+    // a positive (or no) price still lets the engine charge on any negative buy price (HOOOOVER), whatever the SOC
+    const neg = " Always buys negative.";
+    if (hasS && hasP) return `Buys while battery is ${b("up to " + S)} &amp; buy price is ${b(P + " or less")}.${neg}`;
+    if (hasP) return `Buys up to ${b("SOC Curve")} when buy price is ${b(P + " or less")}.${neg}`;
+    return `Buys up to ${b(S)} when buy price hits ${b("Price Curve")}.${neg}`;
   }
 
   if (o.id === "any") {
     if (!hasS) return warn("Won't buy without an Up to %. Enter one, e.g. 80.");
     if (!hasP) return warn("Won't buy without a price. Enter one, e.g. 8.");
     // a setting, not a live readout: no cost / kWh (they change with the SOC every minute)
-    return `Buys while battery is ${b("below " + S)} &amp; buy price is ${b(P + " or less")}. Not during peak.`;
+    // any Buy Override is checked first in the engine, so Buy Anytime never fires while one is on
+    const blocked = num(a.buyOverrideSOC) > 0 || num(a.buyOverridePrice) !== 0;
+    const line = `Buys while battery is ${b("below " + S)} &amp; buy price is ${b(P + " or less")}. Not during peak.`;
+    return blocked ? line + " " + warn("Ignored while Buy Override is on.") : line;
   }
 
   if (o.id === "drain") {
     if (soc >= 100) return b("No draining.");
     if (!hasP) return warn("Won't drain without a buy price. Enter one, e.g. 8.");
     if (hasS) return `Drain battery while it's ${b("above " + S)} &amp; buy price is ${b("under " + P)}.`;
-    return `Drain battery to ${b("curve SOC")} while buy price is ${b("under " + P)}.`;
+    return `Drain battery to ${b("SOC Curve")} while buy price is ${b("under " + P)}.`;
   }
   return "";
 }

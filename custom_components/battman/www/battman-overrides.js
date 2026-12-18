@@ -231,7 +231,7 @@ function openEdit(o, anchor) {
     if (lock) Q("s").value = "";
     Q("s").disabled = lock;
     const soc = parseFloat(Q("s").value) || 0;
-    Q("rb").innerHTML = readbackHtml(o, soc, price);
+    Q("rb").innerHTML = readbackHtml(o, soc, price, P);
   };
   Q("s").addEventListener("input", rb);
   Q("p").addEventListener("input", rb);
@@ -700,7 +700,7 @@ function openControl(anchor) {
     if (lock) s.value = "";
     s.disabled = lock;
     const soc = parseFloat(s.value) || 0;
-    q("#rb" + i).innerHTML = readbackHtml(o, soc, price);
+    q("#rb" + i).innerHTML = readbackHtml(o, soc, price, P);
     // an open panel grows with its read-back (panels open by max-height)
     const b = q("#b" + i);
     if (b && b.style.maxHeight && b.style.maxHeight !== "0px") expand(b);
