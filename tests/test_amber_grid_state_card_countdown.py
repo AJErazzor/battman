@@ -23,6 +23,8 @@ from .snapshots import assert_snapshot
 DOMAIN = "battman"
 FIX = Path(__file__).parent / "fixtures"
 CARDS = Path(__file__).parents[1] / "custom_components/battman/cards"
+# Battman's library, which HA loads on every page: the State card names modes with BattmanLib.modeLabel
+LIB = (CARDS.parent / "www/battman-lib.js").read_text()
 needs_node = pytest.mark.skipif(not shutil.which("node"), reason="needs node to run the cards' JavaScript")
 
 BUY_NOW, SELL_NOW = "sensor.amber_5min_current_general_price", "sensor.amber_5min_current_feed_in_price"
@@ -367,14 +369,14 @@ async def test_state(hass: HomeAssistant) -> None:
     def jobs_for(now=None):
         return [(main_m, state_states(scen, now), "sensor.battman_parameters") for scen in range(5)]
 
-    out = run_js(jobs_for())
+    out = run_js(jobs_for(), prelude=LIB)
     for o in out:
         assert not o.startswith("THROW"), o
     assert all(len(out[s]) > 500 for s in range(5))
     assert len({out[s] for s in range(5)}) > 2                # the scenarios really differ
 
     # at a fixed time, zone and locale, recorded as snapshots
-    out = run_js(jobs_for(FIXED_NOW), prelude=frozen_clock(FIXED_NOW), env=PINNED)
+    out = run_js(jobs_for(FIXED_NOW), prelude=frozen_clock(FIXED_NOW) + "\n" + LIB, env=PINNED)
     for scen in range(5):
         assert not out[scen].startswith("THROW"), out[scen]
         assert len(out[scen]) > 500
@@ -397,5 +399,5 @@ async def test_state_missing(hass: HomeAssistant) -> None:
     main = m["custom_fields"]["content"]
     gone = state_states(0)
     del gone["sensor.battman_run"]
-    out = run_js([(main, gone, None)])
+    out = run_js([(main, gone, None)], prelude=LIB)
     assert "State: missing sensor.battman_run" in out[0]

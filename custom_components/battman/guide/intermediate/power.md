@@ -105,6 +105,8 @@ Curtail on sets the Sigenergy grid export limit to 0, and puts it back to 0 if s
 
 The question is the button's name with the reason, and an "… anyway" button next to **Cancel**. The wording and the two settings behind it are under [Confirmations](settings.md#dashboard-confirmations). **House Party** and **HOOOOVER** are for negative buy prices.
 
+With **Mode names** set to Technical ([Dashboard options](settings.md#mode-names)), the buttons show the "Mode it sets" names instead, and the two long ones go over two lines.
+
 With **Simple battery mode** on ([Dashboard options](settings.md#simple-battery-mode)), the card shows only **Buy**, **Sell** and **Self Consume**, and only while the mode is Charge, Discharge or Self Consume. In any other mode it shows the full set.
 
 A mode set by hand shows on the [State](#state) card as "Manual mode change · " and the button's name.

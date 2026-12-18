@@ -224,7 +224,11 @@ cards:
     cards:
     - type: custom:button-card
       entity: '[[map:mode]]'
-      name: Buy
+      triggers_update:
+      - '[[map:parameters]]'
+      # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Charge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Charge''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -258,6 +262,8 @@ cards:
         - --fx-border: '[[[ return entity.state === ''Charge'' ? ''var(--fx-buy-border, 1px solid var(--battman-yellow-border-strong))'' : ''1px solid var(--battman-border-neutral)''; ]]]'
         name:
         - font-size: 11px
+        - white-space: normal
+        - line-height: '1.2'
         - font-weight: '700'
         - letter-spacing: 0.06em
         - text-transform: uppercase
@@ -299,7 +305,11 @@ cards:
         @media (prefers-reduced-motion: reduce) { ha-card, ha-card::before { animation: none !important; } }
     - type: custom:button-card
       entity: '[[map:mode]]'
-      name: Sell
+      triggers_update:
+      - '[[map:parameters]]'
+      # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Discharge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Discharge''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -333,6 +343,8 @@ cards:
         - --fx-border: '[[[ return entity.state === ''Discharge'' ? ''var(--fx-sell-border, 1px solid var(--battman-green-border-strong))'' : ''1px solid var(--battman-border-neutral)''; ]]]'
         name:
         - font-size: 11px
+        - white-space: normal
+        - line-height: '1.2'
         - font-weight: '700'
         - letter-spacing: 0.06em
         - text-transform: uppercase
@@ -543,7 +555,11 @@ cards:
         @media (prefers-reduced-motion: reduce) { ha-card, ha-card::before { animation: none !important; } }
     - type: custom:button-card
       entity: '[[map:mode]]'
-      name: Buy
+      triggers_update:
+      - '[[map:parameters]]'
+      # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Charge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Charge''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -577,6 +593,8 @@ cards:
         - --fx-border: '[[[ return entity.state === ''Charge'' ? ''var(--fx-buy-border, 1px solid var(--battman-yellow-border-strong))'' : ''1px solid var(--battman-border-neutral)''; ]]]'
         name:
         - font-size: 10px
+        - white-space: normal
+        - line-height: '1.2'
         - font-weight: '700'
         - letter-spacing: 0.04em
         - text-transform: uppercase
@@ -618,7 +636,11 @@ cards:
         @media (prefers-reduced-motion: reduce) { ha-card, ha-card::before { animation: none !important; } }
     - type: custom:button-card
       entity: '[[map:mode]]'
-      name: Sell
+      triggers_update:
+      - '[[map:parameters]]'
+      # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Discharge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Discharge''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -652,6 +674,8 @@ cards:
         - --fx-border: '[[[ return entity.state === ''Discharge'' ? ''var(--fx-sell-border, 1px solid var(--battman-green-border-strong))'' : ''1px solid var(--battman-border-neutral)''; ]]]'
         name:
         - font-size: 10px
+        - white-space: normal
+        - line-height: '1.2'
         - font-weight: '700'
         - letter-spacing: 0.04em
         - text-transform: uppercase
@@ -712,7 +736,11 @@ cards:
     cards:
     - type: custom:button-card
       entity: '[[map:mode]]'
-      name: Sell Solar
+      triggers_update:
+      - '[[map:parameters]]'
+      # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Float'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Float''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -746,6 +774,8 @@ cards:
         - --fx-border: '[[[ return entity.state === ''Float'' ? ''var(--fx-sellsolar-border, 1px solid var(--battman-orange-border-strong))'' : ''1px solid var(--battman-border-neutral)''; ]]]'
         name:
         - font-size: 10px
+        - white-space: normal
+        - line-height: '1.2'
         - font-weight: '700'
         - letter-spacing: 0.04em
         - text-transform: uppercase
@@ -862,7 +892,11 @@ cards:
         @media (prefers-reduced-motion: reduce) { ha-card, ha-card::before { animation: none !important; } }
     - type: custom:button-card
       entity: '[[map:mode]]'
-      name: House Party
+      triggers_update:
+      - '[[map:parameters]]'
+      # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Float Solar Off'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Float Solar Off''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -939,7 +973,11 @@ cards:
         @media (prefers-reduced-motion: reduce) { ha-card, ha-card::before { animation: none !important; } }
     - type: custom:button-card
       entity: '[[map:mode]]'
-      name: HOOOOVER
+      triggers_update:
+      - '[[map:parameters]]'
+      # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Charge Solar Off'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Charge Solar Off''; ]]]'
       show_icon: false
       show_name: true
       show_state: false

@@ -377,6 +377,9 @@ function battmanLogRun(card, root) {
       .filter(id => id !== GRID_ID).concat([M.grid_import_power, M.grid_export_power]);
   }
 
+  // the name shown for an engine mode: Settings → Mode names (BattmanLib.modeLabel). Filters and colours
+  // still work on the engine's names; only the words on screen change.
+  const showMode = (m) => window.BattmanLib.modeLabel(m);
   const modes = ['Self Consume', 'Charge', 'Charge Solar Off', 'Float', 'Float Solar Off', 'Discharge', 'Solar Soak', 'Drain'];
   let activeModes = new Set(modes);
   let periodFilter = null;     // { start, end, mode } — limit the log to a tapped mode period
@@ -431,6 +434,7 @@ function battmanLogRun(card, root) {
   filtersEl.appendChild(modesHeading);
 
   const modeCheckboxes = {};
+  const modeLabelText = {};    // mode → its checkbox's text node
   modes.forEach(mode => {
     const lbl = document.createElement('label');
     const cb = document.createElement('input');
@@ -442,7 +446,7 @@ function battmanLogRun(card, root) {
     };
     modeCheckboxes[mode] = cb;
     lbl.appendChild(cb);
-    lbl.appendChild(document.createTextNode(mode));
+    modeLabelText[mode] = lbl.appendChild(document.createTextNode(showMode(mode)));
     filtersEl.appendChild(lbl);
   });
 
@@ -493,7 +497,7 @@ function battmanLogRun(card, root) {
     const p = parseLine(line);
     const mode = getMode(line);
     const border = modeColor[mode] ? ' style="border-left-color:' + modeColor[mode] + '"' : '';
-    return '<div class="entry"' + border + '>' + EL.render(p.message, { title: 'Engine run', timePrefix: '' }) + '</div>';
+    return '<div class="entry"' + border + '>' + EL.render(p.message, { title: 'Engine run', timePrefix: '', modeLabel: showMode }) + '</div>';
   }
 
   // 'YYYY-MM-DDTHH:MM:SS+10:30' for a moment, in the same offset as the slot's own start string (the popup's
@@ -588,7 +592,7 @@ function battmanLogRun(card, root) {
       return;
     }
 
-    const periodNote = periodFilter ? ' · block ' + esc(periodFilter.label || '') + ' (' + esc(periodFilter.mode) + ')' : '';
+    const periodNote = periodFilter ? ' · block ' + esc(periodFilter.label || '') + ' (' + esc(showMode(periodFilter.mode)) + ')' : '';
     let countTxt;
     if (!showHistory) countTxt = pred.count + ' predicted entr' + (pred.count === 1 ? 'y' : 'ies');
     else if (pred.count) countTxt = pred.count + ' predicted · ' + filtered.length + ' of ' + allLines.length + ' entries';
@@ -885,7 +889,7 @@ function battmanLogRun(card, root) {
       else if (line) { const a = Date.parse(line.slice(0, line.indexOf('|'))); if (!isNaN(a)) dispT = Math.floor(a / 300000) * 300000; }
       out.innerHTML =
         '<span class="dot" style="background:' + (modeColor[m] || accentHex) + '"></span>' +
-        hhmm(new Date(dispT)) + (fs ? ' <span class="ro-fc">FORECAST</span>' : '') + ' &middot; <b>' + esc(m) + '</b>' +
+        hhmm(new Date(dispT)) + (fs ? ' <span class="ro-fc">FORECAST</span>' : '') + ' &middot; <b>' + esc(showMode(m)) + '</b>' +
         (durTxt ? ' &middot; <span class="ro-dur">' + durTxt + '</span>' : '') +
         '<span class="ro-extra">buy ' + cents(v.buy) + ' · sell ' + cents(v.sell) + ' · SOC ' + pct(v.soc) + '</span>';
     }
@@ -1249,7 +1253,7 @@ function battmanLogRun(card, root) {
       if (seen.indexOf(pts[i].m) < 0) seen.push(pts[i].m);
       const fut = wantsFuture() && segStart >= Date.now() - 2000;
       bar += '<div class="mseg' + (fut ? ' fut' : '') + '" style="width:' + w.toFixed(3) + '%;background:' + col + '" title="' + (fut ? 'Forecast: ' : '') +
-             esc(pts[i].m) + '"></div>';
+             esc(showMode(pts[i].m)) + '"></div>';
     }
     // ticks at the same bucket positions (band centres) + times as the chart x-labels
     const every = Math.max(1, Math.round(n / 8));
@@ -1259,7 +1263,7 @@ function battmanLogRun(card, root) {
       ticks += '<span style="left:' + frac.toFixed(3) + '%">' + hhmm(new Date(t0 + width * i)) + '</span>';
     }
     let legend = seen.map(m =>
-      '<span class="li"><span class="dot" style="background:' + (modeColor[m] || accentHex) + '"></span>' + esc(m) + '</span>'
+      '<span class="li"><span class="dot" style="background:' + (modeColor[m] || accentHex) + '"></span>' + esc(showMode(m)) + '</span>'
     ).join('');
     const nowF = (Date.now() - t0) / span;
     const nowDiv = (wantsFuture() && nowF > 0 && nowF < 1) ? '<div class="mnow" style="left:' + (nowF * 100).toFixed(3) + '%"></div>' : '';
@@ -1470,7 +1474,17 @@ function battmanLogRun(card, root) {
     setFcStamp();
     if (wantsFuture() && !fc) loadForecast();
   }
-  return { resume, pause, themeChanged };
+  // Settings → Mode names changed (it lives on the parameters sensor): show the other names at once
+  let technicalNow = window.BattmanLib.technicalModeNames(card.hass);
+  function hassChanged() {
+    const t = window.BattmanLib.technicalModeNames(card.hass);
+    if (t === technicalNow || !started || FATAL) return;
+    technicalNow = t;
+    for (const [mode, node] of Object.entries(modeLabelText)) node.nodeValue = showMode(mode);
+    renderLog();
+    refreshChart();
+  }
+  return { resume, pause, themeChanged, hassChanged };
 }
 
 class BattmanLogCard extends BattmanCardBase {

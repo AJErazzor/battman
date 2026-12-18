@@ -894,7 +894,8 @@ function curvyRun(card, root) {
     // solarAct = avg actual PV (kW) this hour; solarFc = forecast PV (kW), today only.
     function subLine(modePart, price, solarAct, solarFc) {
       const lines = [];
-      if (modePart) lines.push(modePart);
+      // the mode in the names Settings → Mode names asks for (BattmanLib.modeLabel)
+      if (modePart) lines.push(window.BattmanLib.modeLabel(modePart));
       const pr = [];
       if (price.fit[hour]) pr.push(`FIT $${price.fit[hour]}`);
       if (price.buy[hour]) pr.push(`Buy $${price.buy[hour]}`);

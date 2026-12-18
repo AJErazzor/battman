@@ -75,7 +75,7 @@ The count line above the entries says how many are shown, for example "12 of 48 
 
 ### Reading an entry
 
-Each entry starts with **Engine run** and the run's time. Under it, each heading from the run (**Mode**, **Prices**, **Battery** and so on) sits in its own coloured block. **Mode** shows the mode before and after the run ("Self Consume → Charge"). **True** is green, dollar amounts are green, or dark red when below zero.
+Each entry starts with **Engine run** and the run's time. Under it, each heading from the run (**Mode**, **Prices**, **Battery** and so on) sits in its own coloured block. **Mode** shows the mode before and after the run ("Self Consume → Buy"), in the names picked in [Mode names](settings.md#mode-names) (Technical: "Self Consume → Charge"). **True** is green, dollar amounts are green, or dark red when below zero.
 
 In **History** the newest run is at the top. In **Forecast** and **Both** the list runs forward in time. Each time the engine logs a run, the list reloads.
 

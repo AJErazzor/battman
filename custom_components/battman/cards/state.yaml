@@ -127,8 +127,11 @@ custom_fields:
     // (new-engine bug: Sell Solar runs in Float but its flag stays false — don't call that a manual change)
     const manualMode = !!L.mode && L.mode !== impliedMode && !(L.mode === 'Float' && SOLAR.includes(rawSell[2]));
     const rSell = manualMode ? [false, 0, 'No Sell'] : rawSell, rBuy = manualMode ? [false, 0, 'No Buy'] : rawBuy;
-    // dashboard button names for engine modes
-    const NAME = {'Charge': 'Buy', 'Discharge': 'Sell', 'Float': 'Sell Solar', 'Charge Solar Off': 'HOOOOVER', 'Float Solar Off': 'House Party'};
+    // Settings → Mode names: Technical shows the engine's own names (BattmanLib.modeLabel / technicalModeNames;
+    // the card redraws when the parameters sensor changes)
+    const TECH = P.technicalModeNames === true;
+    // (before Battman's library has loaded: the engine's own name)
+    const showMode = m => (window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(m, TECH) : m);
     // Drain moves SOC, not dollars: it never lights the SELL tile — only the pill reports it
     const isDrain = rSell[1] > 0 && DRAIN.includes(rSell[2]);
     // PLUGHOLE (sandpit): flag on + engine draining; SKIP = draining at a negative buy (beating House Party)
@@ -148,7 +151,7 @@ custom_fields:
         soc: fmtP(socOvr > 0 ? socOvr : baseSoc), socOld: socOvr > 0 ? fmtP(baseSoc) : null, badge: null};
       if (!sell && PLUG_SKIP) { s.plug = true; s.badge = {text: 'Plughole', color: C.red}; }
       else if (!sell && r[0] && SOAK[L.mode]) {                   // Hooover / House Party
-        s.soak = {txt: SOAK[L.mode][1], color: MODE[L.mode][0]}; s.badge = {text: SOAK[L.mode][0], color: s.soak.color}; }
+        s.soak = {txt: SOAK[L.mode][1], color: MODE[L.mode][0]}; s.badge = {text: TECH ? L.mode : SOAK[L.mode][0], color: s.soak.color}; }
       else if (r[1] > 0 && (sell ? SOLAR.includes(r[2]) : r[2] === 'Anytime'))  // Sell Solar / Buy Anytime driving → tile shows THEIR numbers
         Object.assign(s, {price: fmtC1(g(sell ? 'sellPriceSolar' : 'buyPriceAnytime')), priceOld: s.price,
           soc: fmtP(g(sell ? 'sellAboveSolar' : 'buyBelowAnytime')), socOld: s.soc,
@@ -188,7 +191,7 @@ custom_fields:
                 Solar:   ['Sell Solar', 'sellPriceSolar', 'sellAboveSolar', 'sellSolarAllowReset', C.orange],
                 Drain:   ['Drain Battery', 'drainBatteryPrice', 'drainBatterySOC', 'drainBatteryAllowReset', C.red]};
     const act = (() => {
-      if (manualMode) return {s: null, ready: false, named: true, reason: 'Manual mode change · ' + (NAME[L.mode] || L.mode), extra: '', timer: null, col: null};
+      if (manualMode) return {s: null, ready: false, named: true, reason: 'Manual mode change · ' + showMode(L.mode), extra: '', timer: null, col: null};
       const s = [SELL, BUY].find(x => x.tone === 'on') || (isDrain && rSell[0] ? SELL : null)  // running Drain beats any 'would'
         || [SELL, BUY].find(x => x.tone === 'ready') || (isDrain ? SELL : null);
       if (!s) return null;

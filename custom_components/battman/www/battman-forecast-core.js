@@ -16,6 +16,13 @@ function addMinutes(iso, mins) {
   return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');
 }
 
+// A mode chip's text: its friendly word, or the engine's name when Settings → Mode names is Technical
+// (BattmanLib.technicalModeNames; outside a browser, e.g. tests, the friendly word).
+function chipName(engineName, friendly) {
+  const L = typeof window !== 'undefined' ? window.BattmanLib : null;
+  return L && L.technicalModeNames && L.technicalModeNames() ? engineName : friendly;
+}
+
 function kind(s) {
   // what the slot is, in the words the card uses
   const m = s.mode;
@@ -122,10 +129,10 @@ function describe(p) {
       Object.assign(o, { color: 'var(--battman-yellow)', head: `Buy ${kwhBought} kWh, ${soc}`,
         sub: `${avgBuy < 0 ? 'Amber pays you ' + d1(-avgBuy) + 'c' : 'Amber charges ' + d1(avgBuy) + 'c'}. BATTMAN buys at ${d1(f.buy_line)}c or less (${f.buy_reason}).` }); break;
     case 'hooover':
-      Object.assign(o, { color: 'var(--battman-purple)', chip: 'Hoooover', head: `Buy ${kwhBought} kWh, ${soc}`,
+      Object.assign(o, { color: 'var(--battman-purple)', chip: chipName('Charge Solar Off', 'Hoooover'), head: `Buy ${kwhBought} kWh, ${soc}`,
         sub: `Amber pays you ${d1(-avgBuy)}c to use power: charging to 100%, ignoring the curve.` }); break;
     case 'party':
-      Object.assign(o, { color: 'var(--battman-purple)', chip: 'House Party', head: `Run the house off the grid, battery holds at ${Math.round(l.soc_end)}%`,
+      Object.assign(o, { color: 'var(--battman-purple)', chip: chipName('Float Solar Off', 'House Party'), head: `Run the house off the grid, battery holds at ${Math.round(l.soc_end)}%`,
         sub: `Amber pays you ${d1(-avgBuy)}c to use power: holding the battery, no grid charge.` }); break;
     case 'drain':
       Object.assign(o, { color: 'var(--battman-red)', head: `Drain ${kwh} kWh, ${soc}`,

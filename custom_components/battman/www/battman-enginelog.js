@@ -139,14 +139,22 @@
     const pill = `<div style='display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:7px 10px;border-radius:8px;background:color-mix(in srgb, ${C.blue} 16%, transparent);border:1px solid color-mix(in srgb, ${C.blue} 45%, transparent);'>`
       + `<span style='color:${C.blue};'>${esc(o.title || "Engine log")}</span>`
       + `<span style='font-weight:600;text-transform:none;letter-spacing:0;'>${p.time ? (o.timePrefix === undefined ? "Last run " : o.timePrefix) + esc(p.time) : ""}</span></div>`;
+    // The Mode line, "<from> → <to> (reason)", in the names the Mode names setting asks for (opts.modeLabel,
+    // BattmanLib.modeLabel). Only what's shown changes; parse() still gives the engine's names.
+    const modeValue = (s) => {
+      if (s.key !== "Mode" || typeof o.modeLabel !== "function") return s.value;
+      const mm = s.value.match(/^(.*?)\s*→\s*(.*)$/);
+      return mm ? o.modeLabel(mm[1].trim()) + " → " + o.modeLabel(mm[2].trim()) : s.value;
+    };
     return pill + p.sections.map((s) => {
       const col = HEADS[s.key] || C.text;
+      const value = modeValue(s);
       return `<div style='display:flex;gap:10px;padding:9px 10px;margin-top:6px;border-radius:8px;background:color-mix(in srgb, ${col} 14%, transparent);border:1px solid color-mix(in srgb, ${col} 40%, transparent);'>`
         + `<div style='width:4px;border-radius:2px;background:${col};flex-shrink:0;'></div>`
         + `<div style='flex:1;min-width:0;'>`
         + (s.head ? `<div style='display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap;'>`
             + `<span style='font-size:17px;font-weight:800;color:${col};'>${esc(s.head)}</span>`
-            + (s.value ? `<span style='font-size:16px;font-weight:700;color:var(--primary-text-color);'>${clr(s.value)}</span>` : "")
+            + (value ? `<span style='font-size:16px;font-weight:700;color:var(--primary-text-color);'>${clr(value)}</span>` : "")
             + `</div>` : "")
         + s.lines.map((l) => `<div style='font-size:15px;color:var(--primary-text-color);opacity:.85;line-height:1.35;margin-top:2px;padding-left:${Math.max(0, l.ind - 2) * 4}px;'>${clr(l.t)}</div>`).join("")
         + `</div></div>`;

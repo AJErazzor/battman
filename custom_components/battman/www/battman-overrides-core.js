@@ -210,6 +210,10 @@ export const socLocked = (o, price) => !!o.allowNegative && price < 0;
 
 // soc, price = the numbers typed (0 = blank). a = the parameters sensor's attributes: Buy Override reads
 // Drain + Plughole, Buy Anytime reads Buy Override (the engine checks those first).
+// A mode's name by Settings → Mode names (technicalModeNames on the parameters attributes `a`):
+// the engine's name when Technical, otherwise the friendly one.
+const modeName = (engine, friendly, a) => (a && a.technicalModeNames === true ? engine : friendly);
+
 export function readbackHtml(o, soc, price, a = {}) {
   const K = colours(o);
   const b = (t) => `<b style="color:${K.c}">${t}</b>`;
@@ -243,7 +247,9 @@ export function readbackHtml(o, soc, price, a = {}) {
       // between this price and 0 the engine runs House Party (solar off, no charging);
       // with Drain + Plughole set, Drain takes those prices first until it reaches its own SOC
       const plug = isTrue(a.drainBatteryPlughole) && num(a.drainBatteryPrice) > 0;
-      const other = plug ? " Other negatives: Drain (Plughole), then House Party." : " Other negatives: House Party.";
+      // House Party in the names Settings → Mode names asks for (Float Solar Off when Technical)
+      const party = modeName("Float Solar Off", "House Party", a);
+      const other = plug ? ` Other negatives: Drain (Plughole), then ${party}.` : ` Other negatives: ${party}.`;
       return `Buys whenever buy price is ${b(P + " or less")}, at any SOC.${other}`;
     }
     // a positive (or no) price still lets the engine charge on any negative buy price (HOOOOVER), whatever the SOC

@@ -842,6 +842,9 @@ CARD_SOURCES = {
 
 ALL_SOURCE = "\n".join(p.read_text() for p in [*(ROOT / "www").glob("battman-*.js"), *(ROOT / "cards").glob("*.yaml")])
 PACKAGES_SOURCE = "\n".join(p.read_text() for p in [*(ROOT / "packages").glob("*.yaml"), *ROOT.glob("*.py")])
+# friendly mode name → the engine's, from battman-lib.js's MODE_NAMES ({ 'Charge': 'Buy', … })
+_MODE_NAMES = re.search(r"BattmanLib\.MODE_NAMES = \{([^}]*)\}", (WWW / "battman-lib.js").read_text()).group(1)
+FRIENDLY_TO_ENGINE = {friendly: engine for engine, friendly in re.findall(r"'([^']+)':\s*'([^']+)'", _MODE_NAMES)}
 
 
 def _card_source(card: str) -> str:
@@ -905,6 +908,12 @@ def test_howto_tasks_are_complete_and_point_at_real_things() -> None:
             if s.get("text", "").startswith("id:"):                       # a control with no text of its own (a picker): its id
                 ident = s["text"][3:]                                     # literal, or one of a numbered set (id="tb${i}")
                 assert f'id="{ident}"' in src or f'id="{ident.rstrip("0123456789")}${{i}}"' in src, (anchor, s["text"])
+                s["text"] = ""
+            # a mode button's name is made by BattmanLib.modeLabel (Settings → Mode names): the card names the
+            # engine's mode, battman-lib.js's MODE_NAMES gives the friendly name the guide uses
+            engine = FRIENDLY_TO_ENGINE.get(s.get("text", "")) if s.get("card") == "battman-batterymode" else None
+            if engine and not s.get("popup"):
+                assert f"modeLabel(''{engine}''" in src or f"modeLabel('{engine}'" in src, (anchor, s["text"], engine, "no button shows this mode")
                 s["text"] = ""
             if s.get("text") and not s.get("popup") and not re.fullmatch(r"(1[0-2]|[1-9])(am|pm)|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec", s["text"]):
                 assert s["text"].lower() in src.replace("&amp;", "&").replace("\\'", "'").lower(), (anchor, s["text"], "the card doesn't show this text")

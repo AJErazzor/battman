@@ -403,3 +403,15 @@ It doesn't ask when a price isn't available, and a failure in the check never st
 A running override makes no difference. The question is a Battman dialog styled like the info
 popups, with Cancel and "<Mode> anyway" buttons inside it (a tap outside it or Escape cancels); a browser without dialog support falls back to its own confirm box.
 
+## Mode names
+
+Settings → Dashboard options → **Mode names** (`technicalModeNames` on the parameters sensor, default off). **Friendly**
+shows the button names (Buy, Sell, Sell Solar, HOOOOVER, House Party); **Technical** shows the engine's own
+(Charge, Discharge, Float, Charge Solar Off, Float Solar Off). Self Consume, Drain and Solar Soak are the same in both.
+
+It changes only what's on screen, everywhere a mode is named: the mode buttons (long names wrap to two lines), the
+State card, the Log page (filters, timeline, each entry's Mode line, forecast chips), the Engine log popup, the
+Mode history strip, Curvy, the buttons' questions and the Overrides read-back. The engine, the mode helper
+(`input_select.battman_mode`), the engine log file and your automations always use the Technical names. In your
+own cards, `window.BattmanLib.modeLabel(engineName)` gives the name the setting asks for.
+
