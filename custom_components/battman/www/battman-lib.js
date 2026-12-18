@@ -449,15 +449,42 @@ window.BattmanLib.themeModeColours = function (themes, name) {
 // Battman panel (no browser_mod), when the press goes against the price, and just switch otherwise. The buttons
 // fire a "battman_mode" dom event (as browser_mod's popups do); the listener below decides. Nothing it can't
 // judge (a missing price, a failure here) stops the press: the mode is set. Active and Curtail ask in the same panel.
+// The friendly names of the engine's modes. Modes not listed (Self Consume, Drain, Solar Soak) keep their name.
 window.BattmanLib.MODE_NAMES = { 'Charge': 'Buy', 'Discharge': 'Sell', 'Float': 'Sell Solar', 'Charge Solar Off': 'HOOOOVER', 'Float Solar Off': 'House Party' };
+
+// Settings → Dashboard options → Mode names: Friendly (default) or Technical. Technical shows the engine's own
+// names (the input_select options, the ones automations and the engine log use). Display only: nothing the
+// engine reads or writes changes. Read off the parameters sensor (technicalModeNames).
+window.BattmanLib.technicalModeNames = function (hass) {
+  var h = hass;
+  // no hass given: HA's own (none outside a browser, e.g. tests: then Friendly)
+  if (!h) {
+    try { h = (document.querySelector('home-assistant') || {}).hass; } catch (e) { h = null; }
+  }
+  var p = h && h.states && h.states['sensor.battman_parameters'];
+  return !!(p && p.attributes && p.attributes.technicalModeNames === true);
+};
+
+// What to show for an engine mode name, by the Mode names setting. Anything that isn't a mode comes back as it is.
+// A trailing "(…)" is kept: "Charge (Anytime)" → "Buy (Anytime)". technical: true / false, or left out to read it.
+window.BattmanLib.modeLabel = function (raw, technical) {
+  var s = raw == null ? '' : String(raw);
+  if (technical === undefined) technical = window.BattmanLib.technicalModeNames();
+  if (technical) return s;
+  var m = /^(.*?)(\s*\([^)]*\))?$/.exec(s);
+  var base = m[1].trim(), rest = m[2] || '';
+  var name = window.BattmanLib.MODE_NAMES[base];
+  return name ? name + rest : s;
+};
 window.BattmanLib.centsText = function (c) { return (c < 0 ? '-' : '') + Math.abs(c).toFixed(1) + 'c'; };
 
 // The question to ask before switching to `option`, or null to just switch. x: { option, buy, fit }
 // (c/kWh, NaN when unknown), confirmPrice
 // (the "warn when a mode goes against the price" setting), buyAbove (c/kWh; 0 or blank = never).
 window.BattmanLib.modeWarning = function (x) {
-  var T = window.BattmanLib.centsText, name = window.BattmanLib.MODE_NAMES[x.option];
-  if (!name) return null;
+  // (only the five renamed modes ask; the name in the question follows the Mode names setting)
+  if (!window.BattmanLib.MODE_NAMES[x.option]) return null;
+  var T = window.BattmanLib.centsText, name = window.BattmanLib.modeLabel(x.option, x.technical);
   if (x.confirmPrice !== false) {
     if ((x.option === 'Discharge' || x.option === 'Float') && isFinite(x.fit) && x.fit < 0)
       return 'Feed-in is ' + T(x.fit) + ': you would pay to export. ' + name + ' anyway?';
@@ -588,7 +615,7 @@ window.BattmanLib.modal = function (el, o) {
 };
 
 window.BattmanLib.askMode = function (message, option, go, el) {
-  var name = window.BattmanLib.MODE_NAMES[option] || option;
+  var name = window.BattmanLib.modeLabel(option);
   window.BattmanLib.askConfirm(name + '?', message, name + ' anyway', go, el);
 };
 
@@ -646,7 +673,7 @@ window.BattmanLib.POPUPS.enginelog = function (d, el) {
   else if (!st) body = note('Engine log: missing ' + esc(d.log), 'var(--battman-darkred)');
   else {
     var raw = String((st.attributes || {}).message == null ? '' : st.attributes.message);
-    body = raw.trim() ? R.render(raw, { title: 'Engine log' }) : note(esc(d.log) + ' has no log message yet.', 'var(--battman-text-muted)');
+    body = raw.trim() ? R.render(raw, { title: 'Engine log', modeLabel: window.BattmanLib.modeLabel }) : note(esc(d.log) + ' has no log message yet.', 'var(--battman-text-muted)');
   }
   window.BattmanLib.modal(el, { width: 'min(94vw,480px)', css: window.BattmanLib.POPUP_CSS, close: true, html: '<div class="pop">' + body + '</div>' });
 };

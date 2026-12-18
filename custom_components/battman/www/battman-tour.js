@@ -175,9 +175,41 @@ function navigate(path) {
 }
 const hass = () => { const h = document.querySelector("home-assistant"); return h && h.hass; };
 
+// Settings → Mode names = Technical: the mode buttons show the engine's names, so a step written with a
+// friendly name ("Tap Sell", target "Sell", popup "Sell?", "Sell anyway") looks for the engine's ("Discharge").
+// Only a whole mode name is swapped (with "?" or " anyway" after it), so "Sell Override" and the like stay as written.
+function inShownNames(step) {
+  const L = window.BattmanLib;
+  if (!L || !L.technicalModeNames || !L.technicalModeNames()) return step;
+  // friendly → engine, longest first so "Sell Solar" is tried before "Sell"
+  const pairs = Object.entries(L.MODE_NAMES).map(([engine, friendly]) => [friendly, engine])
+    .sort((a, b) => b[0].length - a[0].length);
+  const whole = (text) => {
+    for (const [friendly, engine] of pairs) {
+      for (const tail of ["", "?", " anyway"]) {
+        if (text === friendly + tail) return engine + tail;
+      }
+    }
+    return null;
+  };
+  const out = Object.assign({}, step);
+  const target = step.target && whole(step.target);
+  const popup = step.popup && whole(step.popup);
+  if (target) out.target = target;
+  if (popup) out.popup = popup;
+  // the words in the bubble name the same button: swap the mode name there too
+  if ((target || popup) && step.say) {
+    for (const [friendly, engine] of pairs) {
+      out.say = out.say.replace(new RegExp("\\b" + friendly + "\\b(?! Override)", "g"), engine);
+    }
+  }
+  return out;
+}
+
 export function startTour({ title, steps }) {
   stopTour();
   if (!steps || !steps.length) return;
+  steps = steps.map(inShownNames);
   const host = document.createElement("div");
   host.id = "battman-tour";
   const root = host.attachShadow({ mode: "open" });

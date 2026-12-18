@@ -89,7 +89,7 @@ def test_log_card_uses_the_popup_renderer() -> None:
     assert "EL.render(p.message" in page and "emojiRegex" not in page
     card = (ROOT / "custom_components/battman/cards/batterymode.yaml").read_text()
     lib = (WWW / "battman-lib.js").read_text()      # the Engine log popup is drawn by Battman's library now
-    assert "R.render(raw, { title: 'Engine log' })" in lib and "kind: enginelog" in card and "emojiOf" not in card + lib
+    assert "R.render(raw, { title: 'Engine log', modeLabel: window.BattmanLib.modeLabel })" in lib and "kind: enginelog" in card and "emojiOf" not in card + lib
     assert '"enginelog"' in (WWW / "battman.js").read_text()      # started by the one Battman script
 
 

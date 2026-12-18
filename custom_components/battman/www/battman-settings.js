@@ -628,6 +628,10 @@ class BattmanSettingsCard extends BattmanCardBase {
 
     function dashboardSection() {
       const h = getHass(), p = attrs('parameters');
+      // mode names as Settings → Mode names shows them (BattmanLib.modeLabel)
+      const modeLabel = (m) => window.BattmanLib.modeLabel(m, p.technicalModeNames === true);
+      // "Warn on Buy above" (Technical: "Warn on Charge above")
+      const warnBuyLabel = 'Warn on ' + modeLabel('Charge') + ' above';
       const names = Object.keys((h.themes && h.themes.themes) || {}).filter((n) => /^battman /i.test(n)).sort();
       const cur = p.dashboardTheme || '';
       const opts = (cur ? '' : '<option value="" disabled selected>Not set</option>')
@@ -636,12 +640,18 @@ class BattmanSettingsCard extends BattmanCardBase {
       return note('How the dashboard shows battery controls, and its theme.')
         + '<div class="rows">'
         + row('Simple battery mode', 'Simple buy / sell / self-consume buttons instead of the full mode controls', swHtml('data-pswitch="simpleBatteryMode"', !!p.simpleBatteryMode))
+        + row('Mode names', 'Technical shows the names your automations and the engine log use',
+            '<select data-modenames>'
+            + '<option value="friendly"' + (p.technicalModeNames === true ? '' : ' selected') + '>Friendly</option>'
+            + '<option value="technical"' + (p.technicalModeNames === true ? ' selected' : '') + '>Technical</option>'
+            + '</select>')
         + row('Always show override timer', 'Keep the override timer visible even when no timer is running', swHtml('data-pswitch="alwaysShowOverrideTimer" data-showhide', p.alwaysShowOverrideTimer === 'show'))
         + row('Dashboard theme', '', '<select class="wide" data-theme>' + opts + '</select>')
         + row('Show help', 'The Help view on the Battman dashboard', swHtml('data-pswitch="showHelp"', p.showHelp !== false))
         + '<div class="subdiv">Confirmations</div>'
-        + row('Warn when a mode goes against the price', 'Sell at a negative feed-in, HOOOOVER or House Party at a non-negative buy', swHtml('data-pswitch="confirmPriceMismatch"', p.confirmPriceMismatch !== false))
-        + numParam('confirmBuyAbove', 'Warn on Buy above', 'Blank or 0: never', 'c/kWh')
+        + row('Warn when a mode goes against the price',
+            modeLabel('Discharge') + ' at a negative feed-in, ' + modeLabel('Charge Solar Off') + ' or ' + modeLabel('Float Solar Off') + ' at a non-negative buy', swHtml('data-pswitch="confirmPriceMismatch"', p.confirmPriceMismatch !== false))
+        + numParam('confirmBuyAbove', warnBuyLabel, 'Blank or 0: never', 'c/kWh')
         + '</div>';
     }
 
@@ -885,6 +895,10 @@ class BattmanSettingsCard extends BattmanCardBase {
         const key = t.dataset.pswitch, on = t.checked;
         if ('showhide' in t.dataset) return setParam(t, key, on, () => attrs('parameters')[key] === (on ? 'show' : 'hide'));
         return setParam(t, key, on, () => !!attrs('parameters')[key] === on);
+      }
+      if ('modenames' in t.dataset) {
+        const on = t.value === 'technical';
+        return setParam(t, 'technicalModeNames', on, () => (attrs('parameters').technicalModeNames === true) === on);
       }
       if (t.dataset.acsel) {
         const key = t.dataset.acsel, v = key === 'autoCurveBasis' ? t.value : parseInt(t.value, 10);

@@ -664,7 +664,7 @@ The push is "🔌 Power outage" (or "🔌 Switched to off-grid" when it was done
 ## Dashboard options
 
 <!-- guide:summary id="settings.dashboard" -->
-How the Battman dashboard looks and behaves: a simpler set of mode buttons, the override timer, the colour theme and the Help view. Under **Confirmations**, when the mode buttons ask before they act.
+How the Battman dashboard looks and behaves: a simpler set of mode buttons, Friendly or Technical mode names, the override timer, the colour theme and the Help view. Under **Confirmations**, when the mode buttons ask before they act.
 <!-- /guide:summary -->
 
 <details>
@@ -679,6 +679,21 @@ The card's note: "How the dashboard shows battery controls, and its theme."
 ### Simple battery mode
 
 "Simple buy / sell / self-consume buttons instead of the full mode controls". Off to begin with. The Battery mode card shows just **Buy**, **Sell** and **Self Consume** while the mode is one of those; in any other mode it shows the full set.
+
+### Mode names
+
+"Technical shows the names your automations and the engine log use". **Friendly** to begin with. Two names for the same modes:
+
+| Friendly | Technical |
+|---|---|
+| Buy | Charge |
+| Sell | Discharge |
+| Sell Solar | Float |
+| House Party | Float Solar Off |
+| HOOOOVER | Charge Solar Off |
+| Self Consume, Drain, Solar Soak | the same |
+
+The one you pick is used everywhere on the dashboard: the mode buttons, the State card, the Log page (its mode filters, timeline and each entry's **Mode** line), the Mode history strip, Curvy, Next hours and the questions the buttons ask. Long names on the mode buttons go over two lines. It only changes what you see: the engine, the battery mode helper, the engine log file and your automations always use the Technical names.
 
 ### Always show override timer
 

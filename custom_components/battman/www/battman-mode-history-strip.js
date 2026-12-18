@@ -106,6 +106,9 @@ class BattmanModeHistoryStripCard extends BattmanCardBase {
       return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}:${p.second}`;
     };
     const clock = (ms) => fmtHM.format(ms);
+    // the name shown for an engine mode: Settings → Mode names (BattmanLib.modeLabel); colours stay on the engine's names
+    const showMode = (m) => window.BattmanLib.modeLabel(m, technical);
+    let technical = window.BattmanLib.technicalModeNames(card.hass);
     const clockDay = (ms) => (Date.now() - ms > 20 * 3600000 ? fmtDay.format(ms) + " " : "") + clock(ms);
 
     function pills() {
@@ -141,10 +144,10 @@ class BattmanModeHistoryStripCard extends BattmanCardBase {
       const seen = [];
       const bar = blocks.map((b) => {
         if (!seen.includes(b.mode)) seen.push(b.mode);
-        return `<div class="seg" style="width:${(((b.end - b.start) / span) * 100).toFixed(3)}%;background:${modeColor[b.mode] || "var(--primary-color)"}" title="${esc(b.mode)}"></div>`;
+        return `<div class="seg" style="width:${(((b.end - b.start) / span) * 100).toFixed(3)}%;background:${modeColor[b.mode] || "var(--primary-color)"}" title="${esc(showMode(b.mode))}"></div>`;
       }).join("");
       const ticks = tickTimes(t0, t1, tzOffset(t1)).map((t) => `<span style="left:${(((t - t0) / span) * 100).toFixed(2)}%">${clock(t)}</span>`).join("");
-      const legend = seen.map((m) => `<span class="li"><span class="dot" style="background:${modeColor[m] || "var(--primary-color)"}"></span>${esc(m)}</span>`).join("");
+      const legend = seen.map((m) => `<span class="li"><span class="dot" style="background:${modeColor[m] || "var(--primary-color)"}"></span>${esc(showMode(m))}</span>`).join("");
       $("b").innerHTML = `<div class="bar" id="bar">${bar}<div class="mark" id="mark"></div></div><div class="ticks">${ticks}</div>`
         + `<div class="read" id="read"><span class="hint">Tap the strip for the mode at a point</span></div><div class="legend">${legend}</div>`;
     }
@@ -160,7 +163,7 @@ class BattmanModeHistoryStripCard extends BattmanCardBase {
       // the same line as the Log page: the time (its 5-minute block), mode, how long, then buy · sell · SOC
       const v = logValuesAt(logLines, t);
       const shown = v.at !== null ? Math.floor(v.at / 300000) * 300000 : t;
-      $("read").innerHTML = `<span class="dot" style="background:${modeColor[b.mode] || "var(--primary-color)"}"></span>${clockDay(shown)} · <b>${esc(b.mode)}</b>`
+      $("read").innerHTML = `<span class="dot" style="background:${modeColor[b.mode] || "var(--primary-color)"}"></span>${clockDay(shown)} · <b>${esc(showMode(b.mode))}</b>`
         + ` · <span class="dur">${modeLengthText(b.from, b.to, win.t1, win.t0)}</span>`
         + `<span class="sub">buy ${centsText(v.buy)} · sell ${centsText(v.sell)} · SOC ${percentText(v.soc)}</span>`;
     }
@@ -180,7 +183,14 @@ class BattmanModeHistoryStripCard extends BattmanCardBase {
     return {
       pause: () => { clearInterval(timer); timer = null; },
       resume: () => { if (!timer) { timer = setInterval(() => { if (!FATAL) load(); }, 60000); if (!FATAL && Date.now() - fetchedAt > 30000) load(); } },
-      hassChanged: (old) => { if (!FATAL && modeId && old && old.states[modeId] !== card.hass.states[modeId]) load(); },
+      hassChanged: (old) => {
+        if (FATAL || !modeId) return;
+        // Settings → Mode names changed: redraw in the other names (no new fetch needed)
+        const t = window.BattmanLib.technicalModeNames(card.hass);
+        if (t !== technical) { technical = t; if (rows) draw(); }
+        // the mode changed: fetch the history again
+        if (old && old.states[modeId] !== card.hass.states[modeId]) load();
+      },
       themeChanged: () => { if (!FATAL || modeId !== null) { colours(); if (!FATAL && rows) draw(); } },
     };
   }

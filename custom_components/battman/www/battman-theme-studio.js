@@ -465,17 +465,23 @@ textarea#yaml{
       "ha-font-family","mdc-typography-headline6-font-family","mdc-typography-button-font-family",
       "mdc-typography-subtitle1-font-family","mdc-typography-body2-font-family",
       "paper-font-headline_-_font-family","paper-font-title_-_font-family","paper-font-subhead_-_font-family"];
+    // A mode button's name as the Power view shows it: Settings → Mode names (BattmanLib.modeLabel), read when the
+    // studio opens. Without Battman's library (a test page) the friendly name.
+    var modeName = function (engine, friendly) {
+      var L = window.BattmanLib;
+      return L && L.modeLabel ? L.modeLabel(engine) : friendly;
+    };
     // Preview mode buttons — the real Power-view lineup (name / active hue / FX namespace)
     var PV_MODES = [
       {t:"Active",       hue:"green",  ns:"enable"},
       {t:"Curtail",      hue:"amber",  ns:"curtail"},
-      {t:"Buy",          hue:"yellow", ns:"buy"},
-      {t:"Sell",         hue:"green",  ns:"sell"},
+      {t:modeName("Charge", "Buy"),          hue:"yellow", ns:"buy"},
+      {t:modeName("Discharge", "Sell"),         hue:"green",  ns:"sell"},
       {t:"Self Consume", hue:"blue",   ns:"selfconsume"},
-      {t:"Sell Solar",   hue:"purple", ns:"sellsolar"},
+      {t:modeName("Float", "Sell Solar"),   hue:"purple", ns:"sellsolar"},
       {t:"Drain",        hue:"red",    ns:"drain"},
-      {t:"House Party",  hue:"yellow", ns:"houseparty"},
-      {t:"HOOOOVER",     hue:"green",  ns:"hooover"}
+      {t:modeName("Float Solar Off", "House Party"),  hue:"yellow", ns:"houseparty"},
+      {t:modeName("Charge Solar Off", "HOOOOVER"),     hue:"green",  ns:"hooover"}
     ];
     var activeModeIdx = 8; // HOOOOVER — shows FX on the Hunk theme by default
     // Mock entity attributes → a realistic mix of on / price-only / off rows
@@ -740,7 +746,8 @@ textarea#yaml{
     /* ───────────────────────── FX ───────────────────────── */
     // namespaces map 1:1 to the Power-view buttons (see _FX Example reference)
     var FX_NS=["enable","curtail","buy","sell","selfconsume","sellsolar","drain","houseparty","hooover"];
-    var FX_NICE={enable:"Active",curtail:"Curtail",buy:"Buy",sell:"Sell",selfconsume:"Self Consume",sellsolar:"Sell Solar",drain:"Drain",houseparty:"House Party",hooover:"HOOOOVER"};
+    var FX_NICE={enable:"Active",curtail:"Curtail",buy:modeName("Charge","Buy"),sell:modeName("Discharge","Sell"),selfconsume:"Self Consume",
+      sellsolar:modeName("Float","Sell Solar"),drain:"Drain",houseparty:modeName("Float Solar Off","House Party"),hooover:modeName("Charge Solar Off","HOOOOVER")};
     var RAINBOW_CHASE="conic-gradient(var(--battman-red),var(--battman-orange),var(--battman-amber),var(--battman-yellow),var(--battman-green),var(--battman-teal),var(--battman-sky),var(--battman-blue),var(--battman-purple),var(--battman-darkpurple),var(--battman-pink),var(--battman-darkred),var(--battman-red))";
     function hueChase(h){return "conic-gradient(var(--battman-"+h+"),var(--battman-"+h+"-border-soft) 35%,var(--battman-"+h+"-border-soft) 65%,var(--battman-"+h+"))";}
     function parseFx(){
