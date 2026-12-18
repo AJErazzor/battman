@@ -911,7 +911,7 @@ def test_howto_tasks_are_complete_and_point_at_real_things() -> None:
                 s["text"] = ""
             # a mode button's name is made by BattmanLib.modeLabel (Settings → Mode names): the card names the
             # engine's mode, battman-lib.js's MODE_NAMES gives the friendly name the guide uses
-            engine = FRIENDLY_TO_ENGINE.get(s.get("text", ""))
+            engine = FRIENDLY_TO_ENGINE.get(s.get("text", "")) if s.get("card") == "battman-batterymode" else None
             if engine and not s.get("popup"):
                 assert f"modeLabel(''{engine}''" in src or f"modeLabel('{engine}'" in src, (anchor, s["text"], engine, "no button shows this mode")
                 s["text"] = ""

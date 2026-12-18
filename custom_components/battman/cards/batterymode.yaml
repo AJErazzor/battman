@@ -227,7 +227,8 @@ cards:
       triggers_update:
       - '[[map:parameters]]'
       # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
-      name: '[[[ return window.BattmanLib.modeLabel(''Charge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true); ]]]'
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Charge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Charge''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -307,7 +308,8 @@ cards:
       triggers_update:
       - '[[map:parameters]]'
       # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
-      name: '[[[ return window.BattmanLib.modeLabel(''Discharge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true); ]]]'
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Discharge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Discharge''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -556,7 +558,8 @@ cards:
       triggers_update:
       - '[[map:parameters]]'
       # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
-      name: '[[[ return window.BattmanLib.modeLabel(''Charge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true); ]]]'
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Charge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Charge''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -636,7 +639,8 @@ cards:
       triggers_update:
       - '[[map:parameters]]'
       # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
-      name: '[[[ return window.BattmanLib.modeLabel(''Discharge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true); ]]]'
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Discharge'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Discharge''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -735,7 +739,8 @@ cards:
       triggers_update:
       - '[[map:parameters]]'
       # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
-      name: '[[[ return window.BattmanLib.modeLabel(''Float'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true); ]]]'
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Float'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Float''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -890,7 +895,8 @@ cards:
       triggers_update:
       - '[[map:parameters]]'
       # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
-      name: '[[[ return window.BattmanLib.modeLabel(''Float Solar Off'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true); ]]]'
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Float Solar Off'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Float Solar Off''; ]]]'
       show_icon: false
       show_name: true
       show_state: false
@@ -970,7 +976,8 @@ cards:
       triggers_update:
       - '[[map:parameters]]'
       # the button's name follows Settings → Mode names (Friendly / Technical), via BattmanLib.modeLabel
-      name: '[[[ return window.BattmanLib.modeLabel(''Charge Solar Off'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true); ]]]'
+      # (before Battman's library has loaded: the engine's own name)
+      name: '[[[ return window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(''Charge Solar Off'', states[''[[map:parameters]]'']?.attributes?.technicalModeNames === true) : ''Charge Solar Off''; ]]]'
       show_icon: false
       show_name: true
       show_state: false

@@ -108,15 +108,21 @@ def test_walkthrough_finds_the_technical_names() -> None:
     names = re.search(r"BattmanLib\.MODE_NAMES = (\{[^}]*\})", lib).group(1)
     out = _node(f"""globalThis.window = {{ BattmanLib: {{ MODE_NAMES: {names}, technicalModeNames: () => true }} }};
 {fn}
-const steps = [{{ target: "Sell", say: "Tap Sell" }}, {{ popup: "Sell?", target: "Sell anyway", say: "Cancel, or Sell anyway" }},
-  {{ target: "Sell Solar", say: "Sell Solar lights orange" }}, {{ target: "Sell Override", say: "Tap Sell Override" }},
-  {{ target: "Self Consume", say: "Tap Self Consume" }}];
+const B = "battman-batterymode";
+const steps = [{{ card: B, target: "Sell", say: "Tap Sell" }}, {{ popup: "Sell?", target: "Sell anyway", say: "Cancel, or Sell anyway" }},
+  {{ card: B, target: "Sell Solar", say: "Sell Solar lights orange" }}, {{ card: "battman-overrides", target: "Sell Override", say: "Tap Sell Override" }},
+  {{ card: B, target: "Self Consume", say: "Tap Self Consume" }},
+  {{ popup: "Overrides", target: "Sell Solar", say: "Open Sell Solar" }}, {{ card: "battman-overrides", target: "Sell Solar", say: "Check the row" }}];
 process.stdout.write(JSON.stringify(steps.map(inShownNames)));""")
-    assert out[0] == {"target": "Discharge", "say": "Tap Discharge"}
+    B = "battman-batterymode"
+    assert out[0] == {"card": B, "target": "Discharge", "say": "Tap Discharge"}
     assert out[1] == {"popup": "Discharge?", "target": "Discharge anyway", "say": "Cancel, or Discharge anyway"}
-    assert out[2] == {"target": "Float", "say": "Float lights orange"}
-    assert out[3] == {"target": "Sell Override", "say": "Tap Sell Override"}
-    assert out[4] == {"target": "Self Consume", "say": "Tap Self Consume"}
+    assert out[2] == {"card": B, "target": "Float", "say": "Float lights orange"}
+    assert out[3] == {"card": "battman-overrides", "target": "Sell Override", "say": "Tap Sell Override"}
+    assert out[4] == {"card": B, "target": "Self Consume", "say": "Tap Self Consume"}
+    # the Sell Solar override (its popup and its row) is not the mode button: unchanged
+    assert out[5] == {"popup": "Overrides", "target": "Sell Solar", "say": "Open Sell Solar"}
+    assert out[6] == {"card": "battman-overrides", "target": "Sell Solar", "say": "Check the row"}
 
 
 def test_the_setting_is_stored_and_on_the_settings_page() -> None:
@@ -152,4 +158,4 @@ def test_every_place_that_shows_a_mode_asks_the_library() -> None:
     for f, text in uses.items():
         assert text in (WWW / f).read_text(), f
     state = (ROOT / "cards/state.yaml").read_text()
-    assert "const showMode = m => window.BattmanLib.modeLabel(m, TECH);" in state and "const NAME = {" not in state
+    assert "window.BattmanLib.modeLabel(m, TECH)" in state and "const NAME = {" not in state

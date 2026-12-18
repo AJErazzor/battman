@@ -177,7 +177,8 @@ const hass = () => { const h = document.querySelector("home-assistant"); return 
 
 // Settings → Mode names = Technical: the mode buttons show the engine's names, so a step written with a
 // friendly name ("Tap Sell", target "Sell", popup "Sell?", "Sell anyway") looks for the engine's ("Discharge").
-// Only a whole mode name is swapped (with "?" or " anyway" after it), so "Sell Override" and the like stay as written.
+// Only a whole mode name is swapped (with "?" or " anyway" after it), and only on the mode buttons and their
+// questions, so "Sell Override" or the Sell Solar override row stay as written.
 function inShownNames(step) {
   const L = window.BattmanLib;
   if (!L || !L.technicalModeNames || !L.technicalModeNames()) return step;
@@ -193,8 +194,11 @@ function inShownNames(step) {
     return null;
   };
   const out = Object.assign({}, step);
-  const target = step.target && whole(step.target);
-  const popup = step.popup && whole(step.popup);
+  // only the mode buttons (Battery mode card) and their questions ("Sell?" … "Sell anyway") are renamed;
+  // the same words elsewhere (the Sell Solar override row) stay as they are
+  const popup = step.popup && /\?$/.test(step.popup) && whole(step.popup);
+  const onButtons = step.card === "battman-batterymode" || !!popup;
+  const target = onButtons && step.target && whole(step.target);
   if (target) out.target = target;
   if (popup) out.popup = popup;
   // the words in the bubble name the same button: swap the mode name there too

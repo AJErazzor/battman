@@ -130,7 +130,8 @@ custom_fields:
     // Settings → Mode names: Technical shows the engine's own names (BattmanLib.modeLabel / technicalModeNames;
     // the card redraws when the parameters sensor changes)
     const TECH = P.technicalModeNames === true;
-    const showMode = m => window.BattmanLib.modeLabel(m, TECH);
+    // (before Battman's library has loaded: the engine's own name)
+    const showMode = m => (window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(m, TECH) : m);
     // Drain moves SOC, not dollars: it never lights the SELL tile — only the pill reports it
     const isDrain = rSell[1] > 0 && DRAIN.includes(rSell[2]);
     // PLUGHOLE (sandpit): flag on + engine draining; SKIP = draining at a negative buy (beating House Party)
