@@ -96,3 +96,29 @@ console.log(JSON.stringify({{
     assert out["none"] == {"at": None, "soc": None, "buy": None, "sell": None}
     assert out["txt"] == ["-7.0c", "—", "86.1%", "—"]
     assert out["len"] == ["2 min", "1 min+", "5 min so far"]
+
+
+@needs_node
+def test_strip_reads_prices_while_an_override_is_on() -> None:
+    """With an override on, the engine writes "(Overriding $x)" before "(Current: $y)". The strip must
+    still read the current price (negative buys always come with the Buy Override on), and must not
+    take a price from the next section when its own line has none."""
+    uri = (WWW / "battman-mode-history-data.js").as_uri()
+    # The lines are in the log file's own form: section breaks are a literal backslash + n.
+    out = _node(f"""
+import {{ logValuesAt }} from "{uri}";
+const BR = "\\\\n";
+const over = "2026-12-18T10:20:20+10:30|Run: x" + BR
+  + "  Sell: $ 0.30 (Overriding $0.12) (Current: $0.05) (Prorate: $0.12/$0.10)" + BR
+  + "  Buy: $ 0.01 (Overriding $0.05) (Current: $-0.0084) (Prorate: $0.05/$0.09)" + BR
+  + "Battery: 40.2% (16.2 kWh)";
+const noBuyPrice = "2026-12-18T11:00:00+10:30|Run: y" + BR
+  + "  Buy: $0.07 (missing)" + BR
+  + "  Sell: $0.10 (Current: $0.11)" + BR
+  + "Battery: 41.0% (16.5 kWh)";
+const a = logValuesAt([over], Date.parse("2026-12-18T10:20:20+10:30"));
+const b = logValuesAt([noBuyPrice], Date.parse("2026-12-18T11:00:00+10:30"));
+console.log(JSON.stringify({{ a: [a.buy, a.sell, a.soc], b: [b.buy, b.sell] }}));
+""")
+    assert out["a"] == [-0.0084, 0.05, 40.2]
+    assert out["b"] == [None, 0.11]    # its Buy line has no "Current:": a gap, not the Sell line's price

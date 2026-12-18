@@ -61,6 +61,10 @@ export function nearestLogLine(lines, t, stampMs = Date.parse) {
 
 // { at, soc, buy, sell } at t: at = the nearest line's time, the figures null where the line has none.
 // Buy / sell are $/kWh as the engine logs them ("Current:").
+// With an override on, the engine puts an extra bracket before "Current:":
+//   "Buy: $ 0.01 (Overriding $0.05) (Current: $-0.0084) (Prorate: ...)"
+// so the gap may hold brackets. It may not cross a "\n" (the line's section break),
+// which keeps the match inside the same Buy / Sell line.
 export function logValuesAt(lines, t, stampMs = Date.parse) {
   const n = nearestLogLine(lines, t, stampMs);
   if (!n) return { at: null, soc: null, buy: null, sell: null };
@@ -68,8 +72,8 @@ export function logValuesAt(lines, t, stampMs = Date.parse) {
   return {
     at: n.at,
     soc: pick(/Battery:\s*(-?[\d.]+)%/),
-    buy: pick(/Buy:\s*\$[^()]*\(Current:\s*\$(-?[\d.]+)\)/),
-    sell: pick(/Sell:\s*\$[^()]*\(Current:\s*\$(-?[\d.]+)\)/),
+    buy: pick(/Buy:\s*\$[^\\]*?\(Current:\s*\$(-?[\d.]+)\)/),
+    sell: pick(/Sell:\s*\$[^\\]*?\(Current:\s*\$(-?[\d.]+)\)/),
   };
 }
 
