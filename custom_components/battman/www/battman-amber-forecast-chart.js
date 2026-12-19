@@ -17,6 +17,14 @@ const LINE_COLOR = {
 const THEME_VARS = Object.values(LINE_COLOR);
 const SAVE_KEY = "battman.amberForecastChart";
 const DEFAULT_RANGE_H = 8;
+// chart_height option: the chart's height in px (the area under the header, the line names included).
+// Left out: the chart fills the card, which takes its size from the dashboard (8 rows in a sections view).
+const HEIGHT_MIN = 150, HEIGHT_MAX = 800;
+// show_<line> options: which lines the card has (left out = shown). "Buy Price" is show_buy_price, "Sell Low" show_sell_low …
+// A line switched off isn't drawn and has no name under the chart; the ones left can still be tapped to hide for a while.
+const showKey = (sd) => "show_" + (sd.field === "per_kwh" ? sd.side + "_price" : sd.id);
+const SHOW_KEYS = SERIES.map(showKey);
+const OPTION_KEYS = ["chart_height", ...SHOW_KEYS];
 const TICK_H = { 0.5: 1 / 6, 1: 0.25, 2: 0.5, 4: 0.5, 8: 1, 12: 2, 24: 3 };   // hours between time labels, per range
 const rangeLabel = (h) => (h < 1 ? `${h * 60}m` : `${h}h`);
 const rangeWords = (h) => (h < 1 ? `${h * 60} minutes` : h === 1 ? "1 hour" : `${h} hours`);
@@ -30,6 +38,70 @@ class BattmanAmberForecastChartCard extends BattmanCardBase {
   static cardName = "Battman Amber forecast chart";
   static preview = "amber-forecast-chart.webp";
   static gridOptions = { columns: "full", rows: 8 };
+
+  // a new card: the chart fills the card, every line on (written out, so HA's editor shows them ticked)
+  static getStubConfig() {
+    return Object.fromEntries(SHOW_KEYS.map((k) => [k, true]));
+  }
+
+  // HA's visual editor: one box
+  static getConfigForm() {
+    // a folding group of four switches per side
+    const group = (side, title) => ({ name: "", type: "expandable", title, schema: [{ name: "", type: "grid",
+      schema: SERIES.filter((sd) => sd.side === side).map((sd) => ({ name: showKey(sd), selector: { boolean: {} } })) }] });
+    const LABEL = Object.fromEntries(SERIES.map((sd) => [showKey(sd), sd.label]));
+    return { schema: [
+      { name: "chart_height", label: "Chart height (px)",
+        selector: { number: { min: HEIGHT_MIN, max: HEIGHT_MAX, step: 10, mode: "box", unit_of_measurement: "px" } } },
+      group("buy", "Buy lines"),
+      group("sell", "Sell lines"),
+    ],
+    computeLabel: (s) => LABEL[s.name] || s.label,
+    computeHelper: (s) => (s.name === "chart_height" ? "Leave blank to fill the card" : undefined) };
+  }
+
+  // options: chart_height (px, 150–800, or nothing) and show_<line> (true / false, left out = shown)
+  setConfig(config) {
+    const extra = Object.keys(config || {}).filter((k) => !["type", "grid_options", "view_layout", "visibility", ...OPTION_KEYS].includes(k));
+    if (extra.length) throw new Error(`${this.constructor.cardName} has no option ${extra.join(", ")} (its options: ${OPTION_KEYS.join(", ")}).`);
+    const notBool = SHOW_KEYS.filter((k) => config[k] !== undefined && typeof config[k] !== "boolean");
+    if (notBool.length) throw new Error(`${this.constructor.cardName}: ${notBool.join(", ")} must be true or false.`);
+    const h = config.chart_height;
+    if (h !== undefined && h !== null && h !== "") {
+      const n = Number(h);
+      if (!Number.isFinite(n) || n < HEIGHT_MIN || n > HEIGHT_MAX) {
+        throw new Error(`${this.constructor.cardName}: chart_height is the chart's height in px, ${HEIGHT_MIN} to ${HEIGHT_MAX} (found: ${h}).`);
+      }
+    }
+    this._config = config;
+    this._applyHeight();
+    if (this._optionsChanged) this._optionsChanged();      // drawn already: redraw with the new lines
+  }
+
+  // is this line on the card? (show_<line> left out = yes)
+  _shows(sd) {
+    return !this._config || this._config[showKey(sd)] !== false;
+  }
+
+  // the chart height asked for, or null (fill the card)
+  _chartHeight() {
+    const h = this._config && this._config.chart_height;
+    return h === undefined || h === null || h === "" ? null : Number(h);
+  }
+
+  // With chart_height the card is as tall as its header + chart (rows: auto in a sections view);
+  // without it, the card fills the space the dashboard gives it and the chart takes what's left.
+  getGridOptions() {
+    return this._chartHeight() === null ? this.constructor.gridOptions : { columns: "full", rows: "auto" };
+  }
+
+  _applyHeight() {
+    const root = this.shadowRoot, card = root && root.querySelector("ha-card"), wrap = root && root.querySelector(".chartWrap");
+    if (!card || !wrap) return;                 // not drawn yet: run() applies it
+    const h = this._chartHeight();
+    card.classList.toggle("fixed", h !== null);
+    wrap.style.height = h === null ? "" : `${h}px`;
+  }
   static css = `
     :host { display: block; height: 100%; }
     * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -48,6 +120,9 @@ class BattmanAmberForecastChartCard extends BattmanCardBase {
     .pill:hover { color: var(--primary-text-color); }
     .pill.active { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
     .chartWrap { flex: 1; position: relative; padding: 10px 10px 6px; min-height: 0; }
+    /* chart_height set: the card is its header plus the chart's own height (set on .chartWrap) */
+    ha-card.fixed { height: auto; min-height: 0; }
+    ha-card.fixed .chartWrap { flex: none; }
     .msg { padding: 24px; text-align: center; color: var(--secondary-text-color); font-size: 14px; }
   `;
   static html = `
@@ -62,6 +137,8 @@ class BattmanAmberForecastChartCard extends BattmanCardBase {
   run(root) {
     const card = this;
     const $ = (id) => root.getElementById(id);
+    card._applyHeight();      // chart_height, if set
+    card._optionsChanged = () => { if (started) render(); };    // the card editor changed the lines shown
     let Chart = null, chart = null, chartProblem = "", FATAL = null, started = false, timer = null;
     let COL = {}, rangeH = DEFAULT_RANGE_H, hidden = new Set(), lastSeries = null;
 
@@ -123,7 +200,7 @@ class BattmanAmberForecastChartCard extends BattmanCardBase {
     }
 
     function datasets(S) {
-      return SERIES.map((sd) => {
+      return SERIES.filter((sd) => card._shows(sd)).map((sd) => {
         const color = COL[sd.id];
         return {
           label: sd.label, sid: sd.id, hidden: hidden.has(sd.id),
@@ -149,6 +226,7 @@ class BattmanAmberForecastChartCard extends BattmanCardBase {
     function render() {
       if (check()) return showMsg(FATAL);
       if (!Chart) return showMsg("Chart library unavailable: " + chartProblem);
+      if (!SERIES.some((sd) => card._shows(sd))) return showMsg("Every line is switched off in this card's options.");
       readColors();
       makeFormats(card.hass.config.time_zone);
       const buyF = card.hass.states[AMBER.buy_forecast].attributes.Forecasts;

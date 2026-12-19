@@ -1,21 +1,29 @@
 // Battman House: custom:battman-house. The house picture with live numbers on it: prices, solar,
-// home, grid, battery, PV strings, temperature and up to three of your own devices, with flow
+// home, grid, battery, PV strings, temperatures and up to three of your own devices, with flow
 // lines that move when power flows. Drawn by itself
 // (no button-card, mushroom or card-mod needed).
 //
+// The numbers sit in glass boxes laid out in three columns of the same width:
+//
+//   temperatures   SOLAR           LEFT / FIT / BUY
+//   PV strings                     HOME
+//   devices        SOC             GRID
+//
 // Every item has its own settings, all optional. The defaults are Sigen's and Amber's entities by
-// name; the outside temperature, the battery temperature and the three devices have no default:
-// they're drawn once you pick their entity.
+// name; the temperatures and the three devices have no default: they're drawn once you pick their
+// entity.
 //
 //   type: custom:battman-house
-//   buy:     { show: true, entity: sensor.amber_5min_current_general_price }
-//   pc1:     { show: true, label: Study PC, entity: sensor.study_pc_power, suffix: W }
-//   house:   { show: true, image: /battmanfiles/images/house.webp }
+//   buy:        { show: true, entity: sensor.amber_5min_current_general_price }
+//   pc1:        { show: true, label: Study PC, entity: sensor.study_pc_power, suffix: W }
+//   sigen_temp: { entity: sensor.a, entity2: sensor.b, mode: highest }
+//   house:      { show: true, image: /battmanfiles/images/house.webp }
 //   ...
 //
-// An item whose entity doesn't exist isn't drawn (nothing to show); a picture that doesn't load
-// isn't drawn either. The card's editor lists every item. The pictures are Battman's
-// (www/images/house*.webp); point house / battery_unit / gateway at your own to change them.
+// An item whose entity doesn't exist isn't drawn (nothing to show), and a box with nothing in it
+// isn't drawn either; a picture that doesn't load isn't drawn. The card's editor lists every item.
+// The pictures are Battman's (www/images/house*.webp); point house / battery_unit / gateway at your
+// own to change them.
 // ---------------------------------------------------------------------------------------------
 
 
@@ -23,18 +31,25 @@ import { battmanDefine, esc } from "./battman-card-base.js";
 import { helpRegister } from "./battman-help-layer.js";
 
 // The items, in the editor's order. ent: { field: default entity } ("" = none). need: the fields that must
-// exist for the item to be drawn. noTap: tapping it does nothing. Pictures have at: [top %, left %, width %]
-// on the card; the numbers sit in HOUSE_COLUMNS instead.
+// exist for the item to be drawn. noTap: tapping it does nothing. entLabels: the editor's names for this
+// item's entity fields (instead of HOUSE_ENT_LABELS). Pictures have at: [top %, left %, width %] on the card;
+// the numbers sit in HOUSE_BOXES instead.
 const HOUSE_ITEMS = [
   { key: "house", title: "House picture", image: "/battmanfiles/images/house.webp", at: [1.1, 0, 100] },
   { key: "battery_unit", title: "Battery picture", image: "/battmanfiles/images/house-battery.webp", at: [1.1, -3.8, 100] },
   { key: "gateway", title: "Gateway picture", image: "/battmanfiles/images/house-gateway.webp", at: [-2.4, 2, 97.7] },
-  { key: "temperature", title: "Outside temperature", ent: { entity: "" }, need: ["entity"] },
+  { key: "temperature", title: "Outside temperature", label: "Outside", ent: { entity: "" }, need: ["entity"] },
+  { key: "temp2", title: "Second temperature", label: "Inside", ent: { entity: "" }, need: ["entity"] },
+  // one number from up to three sensors: the hottest, or their average
+  { key: "sigen_temp", title: "Sigen temperature", label: "Sigen", mode: "highest", ent: { entity: "", entity2: "", entity3: "" }, need: ["entity"], entLabels: { entity: "Sensor (e.g. battery cell temperature)", entity2: "And this sensor (e.g. inverter temperature)", entity3: "And this sensor" } },
+  { key: "battery_temp", title: "Battery temperature", ent: { entity: "" }, label: "Battery", need: ["entity"] },
   { key: "pv2", title: "PV string (top)", label: "PV2", ent: { entity: "sensor.sigen_inverter_pv2_power" }, need: ["entity"] },
   { key: "pv1", title: "PV string (middle)", label: "PV1", ent: { entity: "sensor.sigen_inverter_pv1_power" }, need: ["entity"] },
   { key: "pv3", title: "PV string (bottom)", label: "PV3", ent: { entity: "sensor.sigen_inverter_pv3_power" }, need: ["entity"] },
   { key: "solar", title: "Solar power", label: "SOLAR", ent: { entity: "sensor.sigen_plant_pv_power", entity2: "" }, need: ["entity"] },
   { key: "solar_today", title: "Solar today", ent: { entity: "sensor.sigen_plant_daily_pv_energy", entity2: "" }, need: ["entity"] },
+  // the next sunset by day, the next sunrise after dark (HA's sun)
+  { key: "sun", title: "Next sunset / sunrise", ent: { entity: "sun.sun" }, need: ["entity"] },
   { key: "countdown", title: "Price countdown", label: "LEFT", noTap: true },
   { key: "sell", title: "Sell price (feed-in)", label: "FIT", ent: { entity: "sensor.amber_5min_current_feed_in_price" }, need: ["entity"] },
   { key: "buy", title: "Buy price", label: "BUY", ent: { entity: "sensor.amber_5min_current_general_price" }, need: ["entity"] },
@@ -43,34 +58,51 @@ const HOUSE_ITEMS = [
   { key: "pc1", title: "Device 1", label: "Device 1", suffix: "W", ent: { entity: "" }, need: ["entity"] },
   { key: "pc2", title: "Device 2", label: "Device 2", suffix: "W", ent: { entity: "" }, need: ["entity"] },
   { key: "pc3", title: "Device 3", label: "Device 3", suffix: "W", ent: { entity: "" }, need: ["entity"] },
-  { key: "battery_temp", title: "Battery temperature", ent: { entity: "" }, need: ["entity"] },
   { key: "battery", title: "Battery charge", label: "SOC", ent: { entity: "sensor.sigen_plant_battery_state_of_charge", capacity: "sensor.sigen_plant_rated_energy_capacity" }, need: ["entity"] },
   { key: "battery_flow", title: "Battery charging / discharging", ent: { entity: "sensor.sigen_plant_battery_power", soc: "sensor.sigen_plant_battery_state_of_charge", capacity: "sensor.sigen_plant_rated_energy_capacity" }, need: ["entity"] },
   { key: "grid", title: "Grid power", label: "GRID", ent: { import: "sensor.sigen_plant_grid_import_power", export: "sensor.sigen_plant_grid_export_power" }, need: ["import", "export"] },
   { key: "grid_flow", title: "Grid import / export today", ent: { import: "sensor.sigen_plant_grid_import_power", export: "sensor.sigen_plant_grid_export_power", import_today: "sensor.sigen_plant_daily_grid_import_energy", export_today: "sensor.sigen_plant_daily_grid_export_energy" }, need: ["import", "export"], noTap: true },
   { key: "lines", title: "Flow lines", ent: { solar: "sensor.sigen_plant_pv_power", solar2: "", home: "sensor.sigen_plant_consumed_power", battery: "sensor.sigen_plant_battery_power", import: "sensor.sigen_plant_grid_import_power", export: "sensor.sigen_plant_grid_export_power" } },
 ];
-// Where the numbers go. Every item except the pictures and lines sits in exactly one column.
-// A column is placed at: [top %, left %, width %]; its items stack top to bottom with a real gap,
-// so the spacing follows the text size and a hidden item just closes up.
-// right: right-aligned. tight: a small gap, for a "Today:" line that belongs to the value above it.
-const HOUSE_COLUMNS = [
-  { keys: ["temperature"], at: [0, 2.5, 25.3] },
-  { keys: ["pv2", "pv1", "pv3"], at: [9.0, 2.5, 25.3] },
-  // at the very top, so SOLAR, LEFT and FIT share one label line (the temperature sits on it too)
-  { keys: ["solar", "solar_today"], at: [0, 44.3, 35.4], tight: true },
-  // its own column (not with the prices) so the time sits on the sell price's line
-  { keys: ["countdown"], at: [0, 60, 20], right: true },
-  { keys: ["sell", "buy"], at: [0, 74, 25], right: true },
-  { keys: ["home", "home_today"], at: [32.2, 80.5, 19], tight: true },
-  { keys: ["pc1", "pc2", "pc3"], at: [60, 2.5, 25.3] },
-  { keys: ["battery_temp"], at: [58.9, 27.6, 25.3] },
-  // battery and grid: their labels sit in the empty space above, so the value rows stay at 75.6 %
-  // (a label is about 3.5 % of the card's height); the card's bottom edge is close below them
-  { keys: ["battery", "battery_flow"], at: [72.1, 32, 46] },
-  { keys: ["grid", "grid_flow"], at: [72.1, 79.8, 19.5] },
-];
 const HOUSE_BY_KEY = Object.fromEntries(HOUSE_ITEMS.map((i) => [i.key, i]));
+const HOUSE_MODES = ["highest", "average"];
+
+// The glass boxes the numbers go in. Three columns, all one width (% of the card):
+const HOUSE_BOX_W = 30.7;
+const HOUSE_COL = { left: 2.5, mid: 35.2, right: 67.9 };
+// kind: head = first item is a heading (label left, value right) and the rest are lines under it;
+//       rows = one row per item (name left, value right; a long name wraps), spread down the box;
+//       prices = LEFT over its time, beside FIT over BUY.
+// at: top % or bottom % of the card. Every key sits in exactly one box.
+const HOUSE_BOXES = [
+  { id: "temps", kind: "rows", col: "left", top: 2.5, keys: ["temperature", "temp2", "sigen_temp", "battery_temp"] },
+  { id: "solar", kind: "head", col: "mid", top: 2.5, keys: ["solar", "solar_today", "sun"] },
+  { id: "prices", kind: "prices", col: "right", top: 2.5, keys: ["countdown", "sell", "buy"] },
+  { id: "strings", kind: "rows", col: "left", top: 27, keys: ["pv2", "pv1", "pv3"] },
+  { id: "home", kind: "head", col: "right", top: 27, keys: ["home", "home_today"] },
+  { id: "pcs", kind: "rows", col: "left", bottom: 3.5, keys: ["pc1", "pc2", "pc3"] },
+  { id: "soc", kind: "head", col: "mid", bottom: 3.5, keys: ["battery", "battery_flow"] },
+  { id: "grid", kind: "head", col: "right", bottom: 3.5, keys: ["grid", "grid_flow"] },
+];
+// Boxes that share a height (the tallest wins), so rows of boxes line up: the top row, and the bottom row.
+// The strings box and HOME are each their own height.
+const HOUSE_SAME_HEIGHT = [["temps", "solar", "prices"], ["pcs", "soc", "grid"]];
+
+// The flow lines, as points on the picture: [left %, top %]. Where a line meets a box, the box's edge
+// is used (the box moves with its text).
+const HOUSE_PT = {
+  gateway: [58.2, 61.6],          // where the battery, home and grid lines meet
+  battery_top: [38.5, 49.8],      // the solar line goes into the battery's top
+  solar_x: 44,                    // the solar line drops through the middle of the panels
+  solar_knee: 45,                 // ...down to here, then bends into the battery's top
+  battery_out: [39.2, 55.6],      // the battery's side, towards the gateway
+  battery_foot: [33.3, 66.7],     // the SOC box's pin points here
+  home_x: 79,                     // the home line ends on the HOME box's bottom, here
+  grid_knee: [58.2, 67.1],        // the grid line goes down from the gateway, then across
+  grid_x: 75.5,                   // ...to the GRID box's top, here
+};
+
+const HOUSE_BOX_OF = Object.fromEntries(HOUSE_BOXES.flatMap((b) => b.keys.map((k) => [k, b])));
 const HOUSE_ENT_LABELS = {
   entity: "Entity", entity2: "Add this sensor too (e.g. a third-party inverter; same unit)", solar2: "Solar power: add this sensor too", capacity: "Battery capacity (kWh)", soc: "Battery charge (%)", import: "Grid import power",
   export: "Grid export power", import_today: "Grid import today", export_today: "Grid export today",
@@ -78,31 +110,13 @@ const HOUSE_ENT_LABELS = {
 };
 const HOUSE_TOP_KEYS = ["type", "theme", "grid_options", "view_layout", "visibility", ...HOUSE_ITEMS.map((i) => i.key)];
 
-// The static lines, and the moving ones: [top %, left %, width %, angle]. A static line with
-// centred: true has its middle (not its left edge) at left %.
-const HOUSE_STATIC = [
-  { at: [35.6, 78.7], w: "1px", h: "17.8%", muted: true },
-  // beside the solar numbers, down to the roof line at 22.9 % (moves with the solar column's top)
-  { at: [3.3, 45.6], w: "1px", h: "19.6%", muted: true },
-  { at: [66.7, 33], w: "2px", h: "26.7%", muted: true },
-  // the grid line: down from where the gateway-to-grid line ends (58% + 21% x cos 20° = 77.73%)
-  { at: [73.3, 77.73], w: "2px", h: "20.3%", muted: false, centred: true },
-];
-const HOUSE_FLOWS = {
-  pv_sig_01: [22.2, 34.2, 30.9, 90],
-  pv_sig_02: [22.4, 33.9, 11.9, 0],
-  gw_home: [61.6, 58.2, 22.8, -25],
-  sig_gw: [55.6, 39.2, 20.3, 20],
-  gw_grid_01: [61.6, 58.2, 6.3, 90],
-  gw_grid_02: [67.1, 58, 21, 20],
-};
-
 // One item's defaults.
 function houseDefaults(item) {
   const out = { show: true };
   if (item.image) out.image = item.image;
   if (item.label !== undefined) out.label = item.label;
   if (item.suffix !== undefined) out.suffix = item.suffix;
+  if (item.mode !== undefined) out.mode = item.mode;
   for (const [f, d] of Object.entries(item.ent || {})) out[f] = d;
   return out;
 }
@@ -119,6 +133,7 @@ function houseConfigProblem(c) {
     if (bad.length) return `${item.key}: unknown setting${bad.length > 1 ? "s" : ""} ${bad.join(", ")} (use ${allowed.join(", ")}).`;
     if ("show" in v && typeof v.show !== "boolean") return `${item.key}: show must be true or false.`;
     for (const [k, x] of Object.entries(v)) if (k !== "show" && typeof x !== "string") return `${item.key}: ${k} must be text.`;
+    if ("mode" in v && !HOUSE_MODES.includes(v.mode)) return `${item.key}: mode must be ${HOUSE_MODES.join(" or ")}.`;
   }
   return "";
 }
@@ -139,33 +154,62 @@ const houseGrid = (imp, exp) => {
   const i = imp || 0, e = exp || 0;
   return i > HOUSE_GRID_DEADBAND && i >= e ? { dir: "import", kw: i } : e > HOUSE_GRID_DEADBAND && e > i ? { dir: "export", kw: e } : { dir: "", kw: 0 };
 };
+// Cents an hour ("31c/h"); a dollar or more as dollars ("$5.42/h").
+const houseMoney = (c) => (Math.abs(c) >= 100 ? `$${(c / 100).toFixed(2)}` : `${Math.round(c)}c`) + "/h";
+// Hours as "9h 5m": round to whole minutes FIRST so 9.995h shows "10h 0m", not "9h 60m".
+const houseHm = (h) => {
+  const mins = Math.round(h * 60);
+  return `${Math.floor(mins / 60)}h ${mins % 60}m`;
+};
 
+// Text sizes: each kind of text shrinks together (one scale for all the boxes) when a value is too wide.
+// --hs: the headings (label and value), --fs: the coloured flow word, --ss: the small lines.
 const HOUSE_CSS = `
   :host { display: block; }
-  ha-card { position: relative; border: none; aspect-ratio: 395 / 450; container-type: inline-size; overflow: hidden; }
-  /* a column (HOUSE_COLUMNS): placed on the card, its items stack inside it, each as wide as its text */
-  .col { position: absolute; box-sizing: border-box; padding: 12px;
-         display: flex; flex-direction: column; align-items: flex-start; gap: clamp(5px, 2cqw, 9px); }
-  .col.tight { gap: clamp(2px, 1cqw, 4px); }
-  .col.right { align-items: flex-end; text-align: right; }
+  ha-card { position: relative; border: none; aspect-ratio: 395 / 450; container-type: inline-size; overflow: hidden;
+            --hs: 1; --fs: 1; --ss: 1; }
+  img.pic { position: absolute; display: block; height: auto; pointer-events: none; }
+  svg.flows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
+  /* a glass box: the card's own surface, see-through, with one outline in the box's flow colour (--bc) */
+  .box { position: absolute; box-sizing: border-box; width: ${HOUSE_BOX_W}%; padding: 6px 9px; border-radius: 9px;
+         display: flex; flex-direction: column; gap: 1px; overflow: hidden;
+         background: color-mix(in srgb, var(--battman-surface-card, var(--ha-card-background, var(--card-background-color, #1c1c1c))) 62%, transparent);
+         border: 1.2px solid color-mix(in srgb, var(--bc, var(--battman-text-muted, #888)) var(--bo, 45%), transparent); }
+  .box[hidden] { display: none !important; }
+  .box.k-rows, [data-box="solar"] { justify-content: space-evenly; }
+  /* SOC and GRID keep room for their longest content (heading, the coloured word, three small lines) plus a
+     little, so the bottom row doesn't jump when a line comes or goes (full battery, grid idle); the text sits
+     in the middle of the box */
+  [data-box="soc"], [data-box="grid"] { justify-content: center;
+    min-height: calc(clamp(13px, 4.1cqw, 17px) * 1.15 + clamp(11px, 3.8cqw, 15px) * 1.2 + 3 * clamp(10px, 3.1cqw, 13px) * 1.22 + 4px + 12px + 2.4px + 1px); }
+  .box.k-prices { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; row-gap: 4px; align-content: start; }
   .it { font-weight: bold; letter-spacing: -0.1px; cursor: pointer;
         font-family: var(--battman-font,var(--primary-font-family,var(--ha-font-family-body,Roboto,sans-serif))); }
   .it.noclick { cursor: default; }
-  /* a value and its label hug each other; the column's gap goes between items */
-  .p { font-size: clamp(13px, 4.1cqw, 17px); line-height: 1.15; white-space: nowrap; }
-  .s { font-size: clamp(11px, 3.6cqw, 15px); line-height: 1.1; white-space: nowrap; }
-  .small { font-size: clamp(10px, 3.1cqw, 13px); line-height: 1.3; white-space: pre; }
-  .blend { color: #fff; mix-blend-mode: difference; }
+  .it[hidden] { display: none !important; }
+  .p { font-size: calc(clamp(13px, 4.1cqw, 17px) * var(--hs)); line-height: 1.15; white-space: nowrap; }
+  .s { font-size: calc(clamp(11px, 3.6cqw, 15px) * var(--hs)); line-height: 1.1; white-space: nowrap; }
+  .text { color: var(--primary-text-color); }
   .muted { color: var(--battman-text-muted, var(--secondary-text-color)); }
-  img.pic { position: absolute; display: block; height: auto; pointer-events: none; }
-  .bar { position: absolute; }
-  .ln { position: absolute; height: 2px; background: #fff; opacity: .6; overflow: hidden; transform-origin: left center; pointer-events: none; }
-  .ln::before { content: ""; position: absolute; top: 0; width: 60%; height: 2px; border-radius: 1px; opacity: 0;
-                background: linear-gradient(to right, rgba(0,123,255,0) 0%, rgba(0,123,255,.4) 40%, rgba(0,123,255,1) 100%); }
-  .ln.fwd::before { opacity: 1; animation: house-fwd 2s ease-in-out infinite var(--delay, 0s); }
-  .ln.rev::before { opacity: 1; transform: scaleX(-1); animation: house-rev 2s ease-in-out infinite var(--delay, 0s); }
-  @keyframes house-fwd { 0% { left: -50%; } 100% { left: 100%; } }
-  @keyframes house-rev { 0% { left: 100%; } 100% { left: -50%; } }
+  /* a heading: its label on the left, its value on the right */
+  .head { display: flex; justify-content: space-between; align-items: baseline; column-gap: 8px; }
+  .head > div { flex: 0 0 auto; }
+  /* the coloured word under a heading (Chg 2.1 kW, Import), and the small lines under that */
+  .flow { font-size: calc(clamp(11px, 3.8cqw, 15px) * var(--fs)); line-height: 1.2; white-space: nowrap; }
+  .sl { font-size: calc(clamp(10px, 3.1cqw, 13px) * var(--ss)); line-height: 1.22; white-space: nowrap; }
+  /* a row: name left (wraps when long, never shrinks), value right */
+  .row { display: flex; justify-content: space-between; align-items: baseline; column-gap: 8px; }
+  .row .s { flex: 1 1 auto; min-width: min-content; white-space: normal; font-size: clamp(10px, 3.1cqw, 13px); line-height: 1.2; }
+  .row .p { flex: 0 0 auto; margin-left: auto; font-size: clamp(11px, 3.6cqw, 15px); }
+  /* the prices box: LEFT over its time, beside FIT over BUY (right-aligned) */
+  .k-prices .it { display: flex; flex-direction: column; gap: 1px; }
+  .k-prices [data-item="countdown"] { grid-column: 1; grid-row: 1; }
+  .k-prices [data-item="sell"] { grid-column: 2; grid-row: 1; align-items: flex-end; text-align: right; }
+  .k-prices [data-item="buy"] { grid-column: 2; grid-row: 2; align-items: flex-end; text-align: right; }
+  /* the dot where a line meets a box, pulsing */
+  .dot { transform-box: fill-box; transform-origin: center; animation: house-pulse 2.4s ease-in-out infinite; }
+  @keyframes house-pulse { 0%, 100% { transform: scale(0.5); opacity: 0.45; } 50% { transform: scale(1.4); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .dot { animation: none; opacity: 0.3; } }
 `;
 
 class BattmanHouseCard extends HTMLElement {
@@ -182,13 +226,15 @@ class BattmanHouseCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
   }
 
-  // the "?" help on the Power view (battman-help-layer.js)
+  // the "?" help on the Power view (battman-help-layer.js); the boxes re-fit when the card changes size
   connectedCallback() {
     if (!this._unhelp) this._unhelp = helpRegister("power.house", () => this);
+    if (this._card && this._resize) this._resize.observe(this._card);
   }
 
   disconnectedCallback() {
     if (this._unhelp) { this._unhelp(); this._unhelp = null; }
+    if (this._resize) this._resize.disconnect();
   }
 
   setConfig(config) {
@@ -217,7 +263,7 @@ class BattmanHouseCard extends HTMLElement {
     this._update();
   }
 
-  // The parts that don't change with states: pictures, lines, the columns and boxes the numbers go in.
+  // The parts that don't change with states: pictures, the lines' layer, the boxes the numbers go in.
   _build() {
     const s = (this._s = this._settings());
     const pos = (a) => `top:${a[0]}%;left:${a[1]}%;width:${a[2]}%`;
@@ -225,20 +271,15 @@ class BattmanHouseCard extends HTMLElement {
     for (const k of ["house", "battery_unit", "gateway"]) {
       if (s[k].show && s[k].image) html += `<img class="pic" data-k="${k}" alt="" style="${pos(HOUSE_BY_KEY[k].at)}">`;
     }
-    if (s.lines.show) {
-      for (const b of HOUSE_STATIC) {
-        html += `<div class="bar" style="top:${b.at[0]}%;left:${b.at[1]}%;${b.centred ? "transform:translateX(-50%);" : ""}width:${b.w};height:${b.h};background:${b.muted ? "var(--battman-text-muted, var(--secondary-text-color))" : "rgba(255,255,255,0.35)"}"></div>`;
-      }
-      for (const [k, f] of Object.entries(HOUSE_FLOWS)) {
-        html += `<div class="ln" data-flow="${k}" style="top:${f[0]}%;left:${f[1]}%;width:${f[2]}%;transform:rotate(${f[3]}deg)"></div>`;
-      }
-    }
-    // the number boxes, column by column (each hidden until _update fills it)
-    for (const col of HOUSE_COLUMNS) {
-      html += `<div class="col${col.right ? " right" : ""}${col.tight ? " tight" : ""}" style="${pos(col.at)}">`;
-      for (const k of col.keys) {
-        html += `<div class="it${HOUSE_BY_KEY[k].noTap ? " noclick" : ""}" data-item="${k}" style="display:none"></div>`;
-      }
+    // the flow lines go under the boxes
+    html += `<svg class="flows" xmlns="http://www.w3.org/2000/svg"></svg>`;
+    for (const box of HOUSE_BOXES) {
+      const place = `left:${HOUSE_COL[box.col]}%;${box.top !== undefined ? `top:${box.top}%` : `bottom:${box.bottom}%`}`;
+      html += `<div class="box k-${box.kind}" data-box="${box.id}" style="${place}" hidden>`;
+      box.keys.forEach((k, i) => {
+        const cls = box.kind === "rows" ? " row" : box.kind === "head" && i === 0 ? " head" : "";
+        html += `<div class="it${cls}${HOUSE_BY_KEY[k].noTap ? " noclick" : ""}" data-item="${k}" hidden></div>`;
+      });
       html += `</div>`;
     }
     html += `</ha-card>`;
@@ -248,9 +289,16 @@ class BattmanHouseCard extends HTMLElement {
       img.src = s[img.dataset.k].image;
     }
     for (const el of this.shadowRoot.querySelectorAll(".it")) el.addEventListener("click", () => this._tap(el.dataset.item));
+    this._card = this.shadowRoot.querySelector("ha-card");
+    this._svg = this.shadowRoot.querySelector("svg.flows");
     this._els = Object.fromEntries([...this.shadowRoot.querySelectorAll(".it")].map((e) => [e.dataset.item, e]));
-    this._flows = Object.fromEntries([...this.shadowRoot.querySelectorAll(".ln")].map((e) => [e.dataset.flow, e]));
+    this._boxes = Object.fromEntries([...this.shadowRoot.querySelectorAll(".box")].map((e) => [e.dataset.box, e]));
     this._last = {};
+    this._lineKey = "";
+    // a new card size: fit the text and redraw the lines (they follow the boxes)
+    if (this._resize) this._resize.disconnect();
+    this._resize = new ResizeObserver(() => this._layout());
+    if (this.isConnected) this._resize.observe(this._card);
     this._built = true;
   }
 
@@ -272,59 +320,248 @@ class BattmanHouseCard extends HTMLElement {
     const s = this._s;
     const has = (id) => !!(id && hass.states[id]);
     const num = (id) => houseNum(hass, id);
+    let changed = false;
     for (const item of HOUSE_ITEMS) {
       const el = this._els[item.key];
       if (!el) continue;
       const st = s[item.key];
       const shown = st.show && (item.need || []).every((f) => has(st[f]));
       const html = shown ? this._html(item.key, st, num, has) : null;
-      if (html === null) {
-        el.style.display = "none";
-        this._last[item.key] = null;
-        continue;
-      }
-      el.style.display = "";
-      if (this._last[item.key] !== html) { el.innerHTML = html; this._last[item.key] = html; }
+      if (this._last[item.key] === html) continue;
+      changed = true;
+      this._last[item.key] = html;
+      el.hidden = html === null;
+      if (html !== null) el.innerHTML = html;
     }
-    if (s.lines.show) this._lines(s.lines, num);
+    // a box shows when anything in it does; its outline takes the colour of what flows through it
+    const f = this._flowNow(num);
+    const colour = { solar: f.solarOn ? "amber" : "", strings: f.solarOn ? "amber" : "", home: f.home > 0 ? "blue" : "",
+      soc: f.batt > 0 ? "green" : f.batt < 0 ? "orange" : "", grid: f.grid.dir === "import" ? "darkred" : f.grid.dir === "export" ? "green" : "" };
+    for (const box of HOUSE_BOXES) {
+      const el = this._boxes[box.id];
+      const any = box.keys.some((k) => this._last[k] !== null && this._last[k] !== undefined);
+      if (el.hidden === any) { el.hidden = !any; changed = true; }
+      const c = colour[box.id] || "";
+      if (el.dataset.colour !== c) {
+        el.dataset.colour = c;
+        el.style.setProperty("--bc", c ? `var(--battman-${c})` : "");
+        el.style.setProperty("--bo", c ? "80%" : "45%");
+      }
+    }
+    if (changed) this._layout();
+    else this._drawLines();
+  }
+
+  // What flows right now (kW): solar, home, battery (+ charging), grid; null sensors count as 0.
+  _flowNow(num) {
+    const st = this._s.lines;
+    const pvA = num(st.solar), pvB = st.solar2 ? num(st.solar2) : null;
+    const pv = (pvA || 0) + (pvB || 0);
+    return { pv, solarOn: pv > 0, home: num(st.home) || 0, batt: num(st.battery) || 0, grid: houseGrid(num(st.import), num(st.export)) };
+  }
+
+  // Fit the text to the boxes, line the boxes up, then draw the lines to the boxes' edges.
+  _layout() {
+    if (!this._card || !this._card.clientWidth) return;
+    const card = this._card;
+    // 1. every kind of text at full size, every box its own height
+    for (const v of ["--hs", "--fs", "--ss"]) card.style.setProperty(v, "1");
+    for (const el of Object.values(this._boxes)) el.style.height = "";
+    // 2. each kind of text: shrink it (all the boxes together) until every line fits, never below 55 %
+    const visible = (sel) => [...this.shadowRoot.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
+    const kinds = { "--hs": visible(".head"), "--fs": visible(".flow"), "--ss": visible(".sl") };
+    for (const [v, els] of Object.entries(kinds)) {
+      const over = () => els.some((e) => e.scrollWidth > e.clientWidth + 0.5);
+      let scale = 1;
+      while (over() && scale > 0.55) { scale = Math.round((scale - 0.03) * 100) / 100; card.style.setProperty(v, String(scale)); }
+    }
+    // 3. boxes that line up share a height; the strings box is at least as tall as the devices box
+    const height = (id) => (this._boxes[id].hidden ? 0 : this._boxes[id].offsetHeight);
+    for (const ids of HOUSE_SAME_HEIGHT) {
+      const h = Math.max(...ids.map(height));
+      for (const id of ids) if (!this._boxes[id].hidden) this._boxes[id].style.height = h + "px";
+    }
+    this._lineKey = "";
+    this._drawLines();
+  }
+
+  // A box's edges on the card (px), or null when it isn't drawn.
+  _edges(id) {
+    const el = this._boxes[id];
+    if (!el || el.hidden) return null;
+    return { left: el.offsetLeft, top: el.offsetTop, right: el.offsetLeft + el.offsetWidth, bottom: el.offsetTop + el.offsetHeight };
+  }
+
+  // The flow lines: a faint line in the flow's colour, with a glowing streak running the way power flows
+  // (still, for phones set to reduce motion). Redrawn only when what flows, or where the boxes are, changes.
+  _drawLines() {
+    const card = this._card;
+    if (!card || !card.clientWidth) return;
+    if (!this._s.lines.show) { if (this._svg.innerHTML) this._svg.innerHTML = ""; return; }
+    const W = card.clientWidth, H = card.clientHeight;
+    const P = (pt) => [(pt[0] / 100) * W, (pt[1] / 100) * H];
+    const f = this._flowNow((id) => houseNum(this._hass, id));
+    const C = (c) => `var(--battman-${c})`;
+    const MUTED = "var(--battman-text-muted, #888)";
+    const solarBox = this._edges("solar"), homeBox = this._edges("home"), gridBox = this._edges("grid"), socBox = this._edges("soc");
+    const J = P(HOUSE_PT.gateway);
+    const routes = [];
+    // solar: from the SOLAR box (or the panels) down through the middle of the panels into the battery's top
+    const sx = (HOUSE_PT.solar_x / 100) * W;
+    routes.push({ id: "solar", pts: [[sx, solarBox ? solarBox.bottom : 0.14 * H], [sx, (HOUSE_PT.solar_knee / 100) * H], P(HOUSE_PT.battery_top)],
+      on: f.solarOn, kw: f.pv, col: C("amber"), dot: !!solarBox });
+    // battery to gateway: what leaves the battery stack (solar minus charging); into the battery when negative
+    const net = f.pv - f.batt, into = net < -HOUSE_GRID_DEADBAND;
+    routes.push({ id: "battery", pts: [P(HOUSE_PT.battery_out), J], on: Math.abs(net) > HOUSE_GRID_DEADBAND, kw: Math.abs(net), rev: into,
+      col: into ? (f.grid.dir === "import" ? C("darkred") : C("amber")) : f.batt < 0 && !f.solarOn ? C("orange") : C("amber") });
+    // gateway to the HOME box
+    if (homeBox) routes.push({ id: "home", pts: [J, [(HOUSE_PT.home_x / 100) * W, homeBox.bottom]], on: f.home > 0, kw: f.home, col: C("blue"), dot: true, dotAtEnd: true });
+    // gateway down and across to the GRID box (from the grid when importing)
+    if (gridBox) routes.push({ id: "grid", pts: [J, P(HOUSE_PT.grid_knee), [(HOUSE_PT.grid_x / 100) * W, gridBox.top]], on: !!f.grid.dir, kw: f.grid.kw,
+      rev: f.grid.dir === "import", col: f.grid.dir === "import" ? C("darkred") : C("green"), dot: true, dotAtEnd: true });
+    // the SOC box's pin: a hairline from the box up to the battery's foot
+    const pin = socBox ? { from: [Math.min(Math.max(P(HOUSE_PT.battery_foot)[0], socBox.left + 10), socBox.right - 10), socBox.top], to: P(HOUSE_PT.battery_foot),
+      col: f.batt > 0 ? C("green") : f.batt < 0 ? C("orange") : MUTED } : null;
+    const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // redraw only when something here changed (kW to the nearest 0.5, so speed changes don't redraw every tick)
+    const key = JSON.stringify([W, H, still, routes.map((r) => [r.pts.map((p) => p.map(Math.round)), r.on, r.rev, r.col, Math.round(r.kw * 2)]), pin && [pin.from.map(Math.round), pin.col]]);
+    if (key === this._lineKey) return;
+    this._lineKey = key;
+
+    // a polyline with rounded corners
+    const path = (pts, r = 10) => {
+      let d = `M${pts[0][0]},${pts[0][1]}`;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const [px, py] = pts[i - 1], [x, y] = pts[i], [nx, ny] = pts[i + 1];
+        const l1 = Math.hypot(x - px, y - py), l2 = Math.hypot(nx - x, ny - y), rr = Math.min(r, l1 / 2, l2 / 2);
+        d += ` L${x - ((x - px) / l1) * rr},${y - ((y - py) / l1) * rr} Q${x},${y} ${x + ((nx - x) / l2) * rr},${y + ((ny - y) / l2) * rr}`;
+      }
+      const e = pts[pts.length - 1];
+      return d + ` L${e[0]},${e[1]}`;
+    };
+    const length = (pts) => pts.slice(1).reduce((a, p, i) => a + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
+    const dot = ([x, y], col) => `<circle class="dot" cx="${x}" cy="${y}" r="7" style="fill:${col}"/>`
+      + `<circle cx="${x}" cy="${y}" r="2.6" style="fill:${col};stroke:var(--battman-surface-card, #1c1c1c);stroke-width:0.8"/>`;
+    let svg = `<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.5" result="b"/>`
+      + `<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
+      + `<filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5"/></filter></defs>`;
+    // One pulse follows the power along its way, at one speed: from where it comes from (the panels, the
+    // battery, or the grid) to the gateway, then on to where it goes (home, grid, battery). Each line's
+    // streak starts when the pulse reaches that line's start, so it reads as one flow.
+    const speed = W * 0.32;                                          // px a second
+    const by = Object.fromEntries(routes.map((r) => [r.id, r]));
+    for (const r of routes) r.len = length(r.pts);
+    const go = (r, start) => { r.start = start; r.end = start + r.len / speed; return r.end; };
+    const solar = by.solar, batt = by.battery, home = by.home, grid = by.grid;
+    // first, what flows into the gateway: solar into the battery, then out of it; or the battery alone; or the grid
+    const atGateway = [];
+    if (solar.on) go(solar, 0);
+    if (batt.on && !batt.rev) atGateway.push(go(batt, solar.on ? solar.end : 0));
+    if (grid && grid.on && grid.rev) atGateway.push(go(grid, 0));
+    const tJ = atGateway.length ? Math.min(...atGateway) : 0;
+    // then what leaves the gateway: to home, out to the grid, or into the battery
+    if (home && home.on) go(home, tJ);
+    if (grid && grid.on && !grid.rev) go(grid, tJ);
+    if (batt.on && batt.rev) go(batt, tJ);
+    // one cycle: until the last streak has left its line, then a short pause
+    const comet = (r) => Math.min(r.len * 0.45, 20 + r.kw * 7);
+    const cycle = Math.max(1.5, ...routes.filter((r) => r.on).map((r) => r.start + (r.len + comet(r)) / speed)) + 0.6;
+    for (const r of routes) {
+      const pts = r.rev ? [...r.pts].reverse() : r.pts;
+      const d = path(pts), len = r.len, col = r.on ? r.col : MUTED;
+      svg += `<path d="${d}" fill="none" stroke-linecap="round" style="stroke:${col}" stroke-width="${r.on ? 1.5 : 1.1}" opacity="${r.on ? 0.75 : 0.5}"/>`;
+      if (r.on) {
+        svg += `<path d="${d}" fill="none" style="stroke:${col}" stroke-width="5" opacity="0.16" filter="url(#soft)"/>`;
+        // the streak: longer with more power; three layers make its tail fade. Its head enters the line at
+        // r.start and leaves at r.end; it waits (out of sight) for the rest of the cycle
+        const c = comet(r);
+        for (const [part, op, w] of [[1, 1, 2.4], [0.55, 0.5, 2], [0.25, 0.22, 1.6]]) {
+          const l = c * part;
+          const a = r.start / cycle, b = Math.min(1, (r.start + (len + l) / speed) / cycle);
+          const run = still ? "" : `<animate attributeName="stroke-dashoffset" values="${l};${l};${-len};${-len}"`
+            + ` keyTimes="0;${a.toFixed(4)};${b.toFixed(4)};1" dur="${cycle.toFixed(3)}s" repeatCount="indefinite"/>`;
+          svg += `<path d="${d}" fill="none" stroke-linecap="round" style="stroke:${col}" stroke-width="${w}" opacity="${op}" stroke-dasharray="${l} ${len + c}"`
+            + ` stroke-dashoffset="${still ? -len * 0.4 : l}" filter="url(#glow)">${run}</path>`;
+        }
+      }
+      if (r.dot) svg += dot(r.dotAtEnd ? r.pts[r.pts.length - 1] : r.pts[0], col);
+    }
+    if (pin) {
+      svg += `<path d="M${pin.from[0]},${pin.from[1]} L${pin.to[0]},${pin.to[1]}" fill="none" style="stroke:${pin.col}" stroke-width="0.9" opacity="0.6"/>`;
+      svg += dot(pin.to, pin.col);
+    }
+    svg += `<circle cx="${J[0]}" cy="${J[1]}" r="2.8" style="fill:var(--primary-text-color)" opacity="0.85"/>`;
+    this._svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    this._svg.innerHTML = svg;
   }
 
   // One item's contents (HTML), or null for nothing to show.
   _html(key, st, num, has) {
-    // a value with its label on top (no label: just the value). Every label is the theme's muted
-    // text colour; pc: the value's class, colour: the value's theme colour (instead of pc)
-    const two = (p, sec, pc = "blend", colour = "") =>
-      `${sec ? `<div class="s muted">${esc(sec)}</div>` : ""}<div class="p ${pc}"${colour ? ` style="color:var(--battman-${colour})"` : ""}>${p}</div>`;
+    // a label and its value (no label: just the value). Every label is the theme's muted text colour;
+    // colour: the value's theme colour (instead of the text colour)
+    const two = (p, sec, colour = "") =>
+      `${sec ? `<div class="s muted">${esc(sec)}</div>` : ""}<div class="p ${colour ? "" : "text"}"${colour ? ` style="color:var(--battman-${colour})"` : ""}>${p}</div>`;
+    // small lines, one per line of text
+    const lines = (list) => list.map((t) => `<div class="sl muted">${esc(t)}</div>`).join("");
     // Solar power / Solar today can add a second sensor (a third-party inverter) to the first
     const sum2 = () => { const a = num(st.entity), b = st.entity2 ? num(st.entity2) : null; return a === null && b === null ? null : (a || 0) + (b || 0); };
     const v = key === "solar" || key === "solar_today" ? sum2() : num(st.entity);
     const dash = "-";
+    // a temperature, from a sensor or a weather entity, with its unit
+    const temp = (id) => {
+      const e = this._hass.states[id];
+      if (!e) return null;
+      const weather = id.startsWith("weather.");
+      const n = parseFloat(weather ? e.attributes.temperature : e.state);
+      if (!Number.isFinite(n)) return null;
+      const unit = weather ? (e.attributes.temperature_unit || "°C") : (e.attributes.unit_of_measurement || "");
+      return { n, unit };
+    };
     switch (key) {
       case "buy": {
-        const c = v === null ? "muted" : v < 0 ? "purple" : v <= 0.08 ? "green" : v <= 0.25 ? "yellow" : "darkred";
-        return two(v === null ? dash : `${houseRound(v * 100, 1)}c`, st.label, "", c);
+        const c = v === null ? "text-muted" : v < 0 ? "purple" : v <= 0.08 ? "green" : v <= 0.25 ? "yellow" : "darkred";
+        return two(v === null ? dash : `${houseRound(v * 100, 1)}c`, st.label, c);
       }
       case "sell": {
-        const c = v === null ? "muted" : v < 0 ? "darkred" : v < 0.05 ? "orange" : v < 0.15 ? "yellow" : v < 0.25 ? "green" : "purple";
-        return two(v === null ? dash : `${houseRound(v * 100, 1)}c`, st.label, "", c);
+        const c = v === null ? "text-muted" : v < 0 ? "darkred" : v < 0.05 ? "orange" : v < 0.15 ? "yellow" : v < 0.25 ? "green" : "purple";
+        return two(v === null ? dash : `${houseRound(v * 100, 1)}c`, st.label, c);
       }
       case "countdown":
         // label over the time, like FIT over the sell price beside it, so both rows line up
         return `<div class="s muted" style="text-transform:uppercase">${esc(st.label)}</div>
-          <div class="p" style="color:var(--battman-text-bright,var(--primary-text-color));text-shadow:0 1px 2px rgba(0,0,0,.6)"><battman-countdown></battman-countdown></div>`;
+          <div class="p" style="color:var(--battman-text-bright,var(--primary-text-color))"><battman-countdown></battman-countdown></div>`;
       case "solar":
         return two(`${v !== null && v > 0 ? houseRound(v, 2) : 0} kW`, st.label);
       case "home":
         return two(`${v === null ? dash : houseRound(v, 1)} kW`, st.label);
       case "solar_today":
       case "home_today":
-        return `<div class="small blend">Today:\n${v === null ? dash : houseRound(v, 2)} kWh</div>`;
-      case "temperature": {
+        return lines([`Today ${v === null ? dash : houseRound(v, 2)} kWh`]);
+      case "sun": {
+        // by day the next sunset, after dark the next sunrise, in HA's time zone
         const e = this._hass.states[st.entity];
-        const t = st.entity.startsWith("weather.") ? e.attributes.temperature : e.state;
-        const n = parseFloat(t);
-        const unit = st.entity.startsWith("weather.") ? (e.attributes.temperature_unit || "°C") : (e.attributes.unit_of_measurement || "");
-        return two(Number.isFinite(n) ? `${t}${unit}` : "unavailable", "");
+        const up = e.state === "above_horizon";
+        const at = new Date(up ? e.attributes.next_setting : e.attributes.next_rising);
+        if (Number.isNaN(at.getTime())) return null;
+        const cfg = this._hass.config || {}, lang = (this._hass.locale && this._hass.locale.language) || undefined;
+        let time;
+        try { time = at.toLocaleTimeString(lang, { hour: "numeric", minute: "2-digit", timeZone: cfg.time_zone }); }
+        catch (err) { time = at.toLocaleTimeString(lang, { hour: "numeric", minute: "2-digit" }); }
+        return lines([`${up ? "Sunset" : "Sunrise"} ${time}`]);
+      }
+      case "temperature":
+      case "temp2":
+      case "battery_temp": {
+        const t = temp(st.entity);
+        return two(t ? `${houseRound(t.n, 1)}${t.unit}` : dash, st.label);          // no reading: a dash
+      }
+      case "sigen_temp": {
+        // the hottest of the chosen sensors, or their average
+        const ts = [st.entity, st.entity2, st.entity3].filter(Boolean).map(temp).filter(Boolean);
+        if (!ts.length) return two(dash, st.label);
+        const ns = ts.map((t) => t.n);
+        const n = st.mode === "average" ? ns.reduce((a, b) => a + b, 0) / ns.length : Math.max(...ns);
+        return two(`${houseRound(n, 1)}${ts[0].unit}`, st.label);
       }
       case "pv1":
       case "pv2":
@@ -339,33 +576,27 @@ class BattmanHouseCard extends HTMLElement {
       case "pc2":
       case "pc3":
         return two(v === null ? dash : `${houseRound(v, 3)}${st.suffix ? " " + esc(st.suffix) : ""}`, st.label);
-      case "battery_temp":
-        return `<div class="s" style="color:var(--battman-green);transform:rotate(22deg);transform-origin:left center;white-space:nowrap">${v === null ? dash : houseRound(v, 1) + " °C"}</div>`;
-      case "battery": {
-        if (v === null) return two(dash, st.label);
-        const cap = num(st.capacity);
-        return two(`${houseRound(v, 1)}%${cap !== null ? ` | ${houseRound((v * cap) / 100, 2)} kWh` : ""}`, st.label);
-      }
+      case "battery":
+        // just the percentage here; the kWh in the battery is on the line under it
+        return two(v === null ? dash : `${houseRound(v, 1)}%`, st.label);
       case "battery_flow": {
         if (v === null) return null;
         const soc = num(st.soc);
         const cap = num(st.capacity);
         const p = Number(v.toFixed(1));
-        const rate = cap ? ` | ${houseRound((Math.abs(p) / cap) * 100, 1)}%/h` : "";
-        const top = p > 0 ? `Chg ${houseRound(p, 1)} kW${rate}` : p < 0 ? `Dischg ${houseRound(Math.abs(p), 1)} kW${rate}` : "Floating";
+        const top = p > 0 ? `Chg ${houseRound(p, 1)} kW` : p < 0 ? `Dischg ${houseRound(Math.abs(p), 1)} kW` : "Floating";
         const colour = v > 0.1 ? "green" : v < -0.1 ? "darkred" : "yellow";
-        let lines = "";
+        const out = [];
+        // what's in the battery and how fast it's changing; then how long to full or empty; then how much
+        // room is left ("Full" isn't shown: the percentage above says it)
+        const stored = soc !== null && cap ? `${houseRound((soc / 100) * cap, 2)} kWh` : "";
+        const rate = cap ? `${houseRound((Math.abs(p) / cap) * 100, 1)}%/h` : "";
+        if (stored || rate) out.push([stored, rate].filter(Boolean).join(" · "));
         if (soc !== null && cap) {
-          // hours -> "9h 5m"; round to whole minutes FIRST so 9.995h shows "10h 0m", not "9h 60m"
-          const hm = (h) => {
-            const mins = Math.round(h * 60);
-            return `${Math.floor(mins / 60)}h ${mins % 60}m`;
-          };
-          const t = v > 0 ? `${hm((cap - (soc / 100) * cap) / v)} to full` : v < 0 ? `${hm(((soc / 100) * cap) / Math.abs(v))} to empty` : "—";
-          lines = `${t}\n${soc >= 100 ? "Full" : `${houseRound(((100 - soc) / 100) * cap, 1)} kWh to full`}`;
+          out.push(v > 0 ? `${houseHm((cap - (soc / 100) * cap) / v)} to full` : v < 0 ? `${houseHm(((soc / 100) * cap) / Math.abs(v))} to empty` : "—");
+          if (soc < 100) out.push(`${houseRound(((100 - soc) / 100) * cap, 1)} kWh to full`);
         }
-        return `<div class="p" style="font-size:clamp(11px,3.3cqw,14px);color:var(--battman-${colour});overflow:hidden;text-overflow:ellipsis">${top}</div>`
-          + (lines ? `<div class="small muted">${lines}</div>` : "");
+        return `<div class="flow" style="color:var(--battman-${colour})">${top}</div>` + lines(out);
       }
       case "grid": {
         const g = houseGrid(num(st.import), num(st.export));
@@ -374,44 +605,19 @@ class BattmanHouseCard extends HTMLElement {
       }
       case "grid_flow": {
         const g = houseGrid(num(st.import), num(st.export));
-        const word = g.dir === "import" ? "Import" : g.dir === "export" ? "Export" : "";
+        const word = g.dir === "import" ? "Import" : g.dir === "export" ? "Export" : "Idle";
         const colour = g.dir === "import" ? "var(--battman-darkred)" : g.dir === "export" ? "var(--battman-green)" : "var(--battman-text-muted)";
-        const todayId = g.dir === "import" ? st.import_today : g.dir === "export" ? st.export_today : "";
-        const today = todayId && has(todayId) ? num(todayId) : null;
-        const sec = word ? (today !== null ? `Today:\n${houseRound(today, 2)} kWh` : "") : "—";
-        return `<div class="p" style="font-size:clamp(12px,3.8cqw,16px);color:${colour}">${word || " "}</div>`
-          + (sec ? `<div class="small muted">${sec}</div>` : "");
+        const out = [];
+        // what importing costs right now, at the buy price
+        const buy = this._s.buy.show ? num(this._s.buy.entity) : null;
+        if (g.dir === "import" && buy !== null) out.push(`Costing ${houseMoney(g.kw * buy * 100)}`);
+        // today's bought and sold, both always
+        const kwh = (id) => (id && has(id) && num(id) !== null ? `${houseRound(num(id), 2)} kWh` : dash);
+        out.push(`In today ${kwh(st.import_today)}`, `Out today ${kwh(st.export_today)}`);
+        return `<div class="flow" style="color:${colour}">${word}</div>` + lines(out);
       }
     }
     return null;
-  }
-
-  // The moving lines: which way power flows now (each line only when its entities exist).
-  _lines(st, num) {
-    const pvA = num(st.solar), pvB = st.solar2 ? num(st.solar2) : null;
-    const pv = pvA === null && pvB === null ? null : (pvA || 0) + (pvB || 0);
-    const home = num(st.home);
-    const batt = num(st.battery);
-    const imp = num(st.import);
-    const exp = num(st.export);
-    const set = (k, dir, delay) => {
-      const el = this._flows[k];
-      if (!el) return;
-      const cls = `ln${dir ? " " + dir : ""}`;
-      if (el.className !== cls) el.className = cls;
-      el.style.setProperty("--delay", delay || "0s");
-    };
-    const solarOn = pv !== null && pv > 0;
-    set("pv_sig_01", solarOn ? "fwd" : "", "1.6s");
-    set("pv_sig_02", solarOn ? "rev" : "", "0s");
-    set("gw_home", home !== null && home > 0 ? "fwd" : "", "2.6s");
-    const fwd = (batt !== null && batt < 0) || solarOn;
-    const flow = (batt !== null && batt !== 0) || (pv !== null && pv !== 0);
-    set("sig_gw", flow ? (fwd ? "fwd" : "rev") : "", fwd ? "1.3s" : "0s");
-    const g = houseGrid(imp, exp);
-    const gridDir = g.dir === "export" ? "fwd" : g.dir === "import" ? "rev" : "";
-    set("gw_grid_01", gridDir, gridDir === "rev" ? "1.3s" : "0s");
-    set("gw_grid_02", gridDir, gridDir === "fwd" ? "1.3s" : "0s");
   }
 
   getCardSize() {
@@ -424,7 +630,7 @@ class BattmanHouseCard extends HTMLElement {
 }
 battmanDefine("battman-house", BattmanHouseCard);
 
-// The editor: one fold-out per item (show, entity, and label / suffix / picture where it has them).
+// The editor: one fold-out per item (show, entity, and label / suffix / picture / mode where it has them).
 class BattmanHouseEditor extends HTMLElement {
   setConfig(config) {
     this._config = config;
@@ -438,12 +644,18 @@ class BattmanHouseEditor extends HTMLElement {
   }
 
   _schema() {
+    const temps = ["temperature", "temp2", "battery_temp"];
     return HOUSE_ITEMS.map((item) => {
       const fields = [{ name: "show", selector: { boolean: {} } }];
       if (item.image) fields.push({ name: "image", selector: { text: {} } });
       if (item.label !== undefined) fields.push({ name: "label", selector: { text: {} } });
       for (const f of Object.keys(item.ent || {})) {
-        fields.push({ name: f, selector: f === "entity" && item.key === "temperature" ? { entity: { domain: ["weather", "sensor"] } } : { entity: {} } });
+        const selector = item.key === "temperature" ? { entity: { domain: ["weather", "sensor"] } }
+          : temps.includes(item.key) || item.key === "sigen_temp" ? { entity: { domain: ["sensor"] } } : { entity: {} };
+        fields.push({ name: f, selector, ...(item.entLabels && item.entLabels[f] ? { label: item.entLabels[f] } : {}) });
+      }
+      if (item.mode !== undefined) {
+        fields.push({ name: "mode", selector: { select: { mode: "dropdown", options: [{ value: "highest", label: "The hottest" }, { value: "average", label: "The average" }] } } });
       }
       if (item.suffix !== undefined) fields.push({ name: "suffix", selector: { text: {} } });
       return { type: "expandable", name: item.key, title: item.title, schema: fields };
@@ -456,7 +668,8 @@ class BattmanHouseEditor extends HTMLElement {
       this.innerHTML = `<p style="color:var(--secondary-text-color);font-size:13px;margin:0 0 12px">Each item can be
         turned off, or pointed at your own entity. An item whose entity doesn't exist isn't shown.</p><div class="form"></div>`;
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = (sch) => ({ show: "Show", image: "Picture (e.g. /local/house.png)", label: "Text", suffix: "After the value (e.g. W)" }[sch.name] || HOUSE_ENT_LABELS[sch.name] || sch.name);
+      this._form.computeLabel = (sch) => sch.label
+        || ({ show: "Show", image: "Picture (e.g. /local/house.png)", label: "Text", suffix: "After the value (e.g. W)", mode: "Show" }[sch.name] || HOUSE_ENT_LABELS[sch.name] || sch.name);
       this._form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         const config = this._fromForm(ev.detail.value);
@@ -501,6 +714,6 @@ if (!window.customCards.some((c) => c.type === "battman-house")) {
   window.customCards.push({
     type: "battman-house", name: "Battman House", preview: true,
     documentationURL: "https://github.com/AJErazzor/battman/blob/main/docs/cards.md#battman-house",
-    description: "The house picture with live prices, solar, home, grid and battery, and flow lines. Every item can be turned off or pointed at your own entity.",
+    description: "The house picture with live prices, solar, home, grid and battery in glass boxes, and flow lines. Every item can be turned off or pointed at your own entity.",
   });
 }

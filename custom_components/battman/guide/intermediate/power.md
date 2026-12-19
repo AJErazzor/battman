@@ -25,23 +25,26 @@ In the dashboard editor, the cards drawn from Battman's card files (every card h
 ## House
 
 <!-- guide:summary id="power.house" -->
-The house picture with live numbers laid over it: Amber's buy and feed-in prices, solar, home, grid and battery power, and lines that move while power flows. Tap a number to open its sensor. The card draws itself, so it needs no other custom card.
+The house picture with live numbers in glass boxes over it: Amber's buy and feed-in prices, solar, home, grid and battery power, temperatures, and lines that move while power flows. Tap a number to open its sensor. The card draws itself, so it needs no other custom card.
 <!-- /guide:summary -->
 
-![The House card: a picture of a house with the buy and feed-in prices at the top right, solar at the top, home on the right, the battery at the bottom and the grid at the bottom right, joined by lines that move while power flows.](../../www/guide-images/power-house.png)
+![The House card: a picture of a house with glass boxes over it in three columns: temperatures, solar and the prices along the top, the PV strings and home in the middle, the battery and the grid along the bottom, joined by lines that move while power flows.](../../www/guide-images/power-house.png)
 
 ### What you read
 
 | Item | Shows |
 |---|---|
 | **FIT** and **BUY** | Amber's feed-in and buy prices in c, coloured by price band (see the [price grid](#amber5minpricegrid)). **LEFT** counts down to the next 5-minute price. |
-| **SOLAR** | The plant's solar power in kW, with **Today:** kWh under it. **PV1**, **PV2** and **PV3** show each string's share of that power, not the string sensor's own reading. |
-| **HOME** | Home power in kW, with **Today:** kWh under it. |
-| **SOC** | Battery level in %, then kWh. Under it, in green "Chg 2.4 kW" with the rate in %/h, in dark red "Dischg", or "Floating". Then the time "to full" or "to empty" and the kWh "to full" ("Full" at 100%). |
-| **GRID** | Grid power in kW: positive is importing, negative is exporting. Anything under 50 W shows 0. Under it, **Import** (dark red) or **Export** (green) with today's kWh. |
-| Outside temperature, battery temperature, **Device 1** to **Device 3** | Drawn only once you pick a sensor for them. |
+| **SOLAR** | The plant's solar power in kW, then **Today** kWh, then the next **Sunset** (by day) or **Sunrise** (after dark). |
+| **PV2**, **PV1**, **PV3** | Each string's share of the solar power, not the string sensor's own reading. |
+| **HOME** | Home power in kW, with **Today** kWh under it. |
+| **SOC** | Battery level in %. Under it, in green "Chg 2.4 kW", in dark red "Dischg", or "Floating"; then the kWh in the battery and the rate in %/h; the time "to full" or "to empty"; and the kWh "to full" (not shown at 100%). |
+| **GRID** | Grid power in kW: positive is importing, negative is exporting. Anything under 50 W shows 0. Under it, **Import** (dark red), **Export** (green) or **Idle**; while importing, what it costs right now at the buy price (e.g. "Costing 31c/h"); then today's **In today** and **Out today** kWh. |
+| Temperatures, **Device 1** to **Device 3** | Drawn only once you pick a sensor for them. Up to four temperature rows: **Outside**, a second sensor, **Sigen** (the hottest, or the average, of up to three sensors) and **Battery**. A sensor with no reading shows a dash. |
 
-The lines move while solar is producing, the house is drawing power, the battery is charging or discharging, and the grid is importing or exporting. The direction of the movement is the direction of the flow.
+Each box's outline takes the colour of what flows through it: amber for solar, blue for home, green while charging or exporting, orange while discharging, red while importing. The other boxes are grey. If a number is too wide for its box, that kind of text shrinks a little in every box together.
+
+The lines move while solar is producing, the house is drawing power, the battery is charging or discharging, and the grid is importing or exporting. One pulse follows the power: from the panels into the battery, out to the gateway, then on to the house and the grid. On a phone or computer set to reduce motion, the lines stay still.
 
 Tap a number to open its sensor's details. Tapping **GRID** opens the Energy dashboard. The countdown and the **Import** / **Export** line do nothing.
 
@@ -52,16 +55,19 @@ In the dashboard editor, every item has its own fold-out: **Show**, **Entity**, 
 | Fold-out | Settings besides **Show** | Starts with |
 |---|---|---|
 | **House picture**, **Battery picture**, **Gateway picture** | **Picture (e.g. /local/house.png)** | Battman's pictures |
-| **Outside temperature** | **Entity** (a `weather` or `sensor` entity) | none |
+| **Outside temperature** | **Text**, **Entity** (a `weather` or `sensor` entity) | **Outside**, no entity |
+| **Second temperature** | **Text**, **Entity** | **Inside**, no entity |
+| **Sigen temperature** | **Text**, **Sensor (e.g. battery cell temperature)**, **And this sensor (e.g. inverter temperature)**, **And this sensor**, **Show** (**The hottest** or **The average**) | **Sigen**, no entity, the hottest |
+| **Battery temperature** | **Text**, **Entity** | **Battery**, no entity |
 | **PV string (top)**, **PV string (middle)**, **PV string (bottom)** | **Text**, **Entity** | **PV2**, **PV1**, **PV3** |
 | **Solar power** | **Text**, **Entity**, **Add this sensor too (e.g. a third-party inverter; same unit)** | **SOLAR** |
 | **Solar today** | **Entity**, **Add this sensor too (e.g. a third-party inverter; same unit)** | |
+| **Next sunset / sunrise** | **Entity** | `sun.sun` |
 | **Price countdown** | **Text** | **LEFT** |
 | **Sell price (feed-in)**, **Buy price** | **Text**, **Entity** | **FIT**, **BUY** |
 | **Home power** | **Text**, **Entity** | **HOME** |
 | **Home today** | **Entity** | |
 | **Device 1**, **Device 2**, **Device 3** | **Text**, **Entity**, **After the value (e.g. W)** | no entity, W |
-| **Battery temperature** | **Entity** | none |
 | **Battery charge** | **Text**, **Entity**, **Battery capacity (kWh)** | **SOC** |
 | **Battery charging / discharging** | **Entity**, **Battery charge (%)**, **Battery capacity (kWh)** | |
 | **Grid power** | **Text**, **Grid import power**, **Grid export power** | **GRID** |
