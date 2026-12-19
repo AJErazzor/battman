@@ -111,3 +111,21 @@ def test_amber_forecast_chart_in_a_browser() -> None:
     assert "no time zone" in out["noTz"]
     assert out["back"] == ""
     assert out["picker"] == [{"name": "Battman Amber forecast chart", "preview": True}]
+
+
+def test_height_and_line_options() -> None:
+    """v0.71.0: chart_height (px, 150–800; left out = the chart fills the card) and show_<line> for each of the
+    eight lines (left out = shown). A new card writes every show_<line> in, so HA's editor shows them ticked."""
+    js = CARD.read_text()
+    assert "const HEIGHT_MIN = 150, HEIGHT_MAX = 800;" in js
+    assert 'const showKey = (sd) => "show_" + (sd.field === "per_kwh" ? sd.side + "_price" : sd.id);' in js
+    assert 'const OPTION_KEYS = ["chart_height", ...SHOW_KEYS];' in js
+    assert "return Object.fromEntries(SHOW_KEYS.map((k) => [k, true]));" in js            # the stub: all on
+    assert 'group("buy", "Buy lines"),' in js and 'group("sell", "Sell lines"),' in js     # the editor's two groups
+    assert "has no option ${extra.join(\", \")}" in js and "must be true or false." in js  # wrong options are named
+    assert 'return this._chartHeight() === null ? this.constructor.gridOptions : { columns: "full", rows: "auto" };' in js
+    assert "return SERIES.filter((sd) => card._shows(sd)).map((sd) => {" in js            # a line switched off isn't drawn
+    assert 'showMsg("Every line is switched off in this card\'s options.")' in js
+    docs = (Path(__file__).parents[1] / "docs/cards.md").read_text()
+    section = docs[docs.index("## Battman Amber forecast chart"):docs.index("## Battman Solar forecast chart")]
+    assert "`chart_height`" in section and "`show_buy_price`" in section and "It has no options." not in section

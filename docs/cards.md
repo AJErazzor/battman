@@ -219,7 +219,24 @@ works it out, so Sell High is always the upper line.
 Tap a name under the chart to hide or show that line; the range and the hidden lines are kept per
 device. Hover or tap the chart for every shown line's price in that interval. It reads Amber's two
 forecast sensors and two current-price sensors (amber2mqtt) and says so on the card if one is missing or has no forecasts. It
-refreshes every minute and whenever Amber updates. It has no options.
+refreshes every minute and whenever Amber updates.
+
+Options (all in the card's editor):
+
+- **Chart height** (`chart_height`, px, 150 to 800): the chart's own height, the line names included. The
+  card is then as tall as its header plus the chart. Left out, the chart fills the card, which takes its size
+  from the dashboard.
+- **Buy lines** and **Sell lines**: one switch per line (`show_buy_price`, `show_buy_predicted`, `show_buy_low`,
+  `show_buy_high`, `show_sell_price`, `show_sell_predicted`, `show_sell_low`, `show_sell_high`). A line switched
+  off isn't drawn and has no name under the chart; the ones left can still be tapped to hide for a while. Left
+  out, a line is shown. A new card from the picker comes with all eight written in, so the editor shows them ticked.
+
+```yaml
+type: custom:battman-amber-forecast-chart
+chart_height: 260
+show_buy_low: false
+show_buy_high: false
+```
 
 ## Battman Solar forecast chart
 
@@ -363,9 +380,43 @@ your themes; **Make Active** makes it the dashboard's theme. It has no options.
 `custom:battman-house` is the house picture, drawn by Battman
 itself (no button-card, mushroom or card-mod). It's the first card on the Power view.
 
+The numbers sit in see-through glass boxes, in three columns of one width:
+
+| Left | Middle | Right |
+|---|---|---|
+| Temperatures | SOLAR (power, today, next sunset or sunrise) | LEFT (the price countdown), FIT, BUY |
+| PV strings | | HOME (power, today) |
+| Devices | SOC | GRID |
+
+Each box's outline takes the colour of what flows through it (solar amber, home blue, charging green,
+discharging orange, importing red, exporting green); the others are grey. The boxes along the top share a
+height, and so do the boxes along the bottom. SOC and GRID keep room for their longest content, so the bottom
+row doesn't change height when a line comes or goes. A box with nothing in it isn't drawn.
+
+- **SOLAR**: power, today's kWh, and the next sunset by day or the next sunrise after dark (HA's `sun.sun`, in
+  HA's time zone).
+- **SOC**: the charge (%), then charging or discharging (kW), the kWh in the battery and the rate (%/h), the time
+  to full or empty, and the kWh still to full (none when full).
+- **GRID**: grid power, Import / Export / Idle, what importing costs right now at the buy price (e.g. `Costing
+  31c/h`, `$5.42/h` from a dollar), and today's in and out (kWh).
+- **Temperatures**: up to four rows, each with its own text: **Outside temperature** (a weather entity or a
+  sensor; "Outside" to start), **Second temperature** (any sensor; "Inside" to start), **Sigen temperature**
+  (up to three sensors, e.g. the battery cells and the inverter, shown as the hottest or their average:
+  `mode: highest` or `average`) and **Battery temperature**. A sensor with no reading shows a dash.
+- **PV strings and devices**: one row each, name on the left and value on the right. A long name wraps onto a
+  second line instead of running into its value.
+
+If a value is too wide for its box, that kind of text (headings, the coloured line, the small lines) shrinks a
+little in every box together, so the boxes stay matched. With everyday values nothing shrinks.
+
+The **Flow lines** run in the flow's colour and plug into the boxes with a pulsing dot. One pulse follows the power
+at one speed: from the panels into the battery, out to the gateway, then on to the house and the grid (from the
+battery or the grid at night, and from the grid into the battery when the grid charges it). A longer streak means
+more power. On a phone or computer set to reduce motion, the lines stay still.
+
 Every item has a **Show** switch and its own entity, all set in the card's editor. Leave them
 alone and the card uses Sigen's and Amber's entities by name.
-The outside temperature, the battery temperature and the three devices have no default: they're drawn once you pick their
+The temperatures and the three devices have no default: they're drawn once you pick their
 entity. An item whose entity doesn't exist isn't drawn. The three devices (the "PC" rows) also
 take your own text and what goes after the value (e.g. `W`). The pictures are Battman's;
 point House / Battery / Gateway picture at your own (e.g. `/local/house.png`) to change them.
@@ -385,6 +436,13 @@ pc1:
   label: Office PC
   entity: sensor.office_pc_power
   suffix: W
+temperature:
+  entity: weather.home
+  label: BOM
+sigen_temp:
+  entity: sensor.sigen_inverter_battery_average_cell_temperature
+  entity2: sensor.sigen_inverter_pcs_internal_temperature
+  mode: highest
 ```
 
 ## Mode button confirmations

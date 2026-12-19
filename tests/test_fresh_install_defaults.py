@@ -214,11 +214,12 @@ def test_house_card_defaults_are_battmans() -> None:
     # them, battman-card-base.js SIGEN, v0.23.0), a PV string of Sigen's pattern, or nothing
     base = (ROOT / "www/battman-card-base.js").read_text()
     sigen = dict(re.findall(r'^  (\w+): "([^"]+)",$', base[base.index("export const SIGEN"):], re.M))
-    defaults = re.findall(r'(\w+): "([^"]*)"', items[items.index("ent:"):])
+    # (the editor's names for an item's entity fields, entLabels, are text, not entities)
+    defaults = re.findall(r'(\w+): "([^"]*)"', re.sub(r"entLabels: \{[^}]*\}", "", items[items.index("ent:"):]))
     for field, value in defaults:
-        if field in ("key", "title", "label", "suffix", "image"):
+        if field in ("key", "title", "label", "suffix", "image", "mode"):
             continue
-        assert value == "" or value.startswith("map:") or value in sigen.values() \
+        assert value == "" or value == "sun.sun" or value.startswith("map:") or value in sigen.values() \
             or re.fullmatch(sigen["pv_string"].replace("{n}", r"\d"), value), (field, value)
     assert set(re.findall(r'"map:(\w+)"', items)) <= set(ENTITY_MAP_DEFAULTS)
     assert re.findall(r'"sensor.sigen_inverter_pv(\d)_power"', items) == ["2", "1", "3"]
