@@ -58,13 +58,14 @@ def test_every_number_sits_in_exactly_one_box() -> None:
 
 
 def test_boxes_in_three_columns_of_one_width() -> None:
-    """Eight glass boxes in three columns, all one width: temperatures / SOLAR / prices on top, strings and
-    HOME in the middle, devices / SOC / GRID at the bottom. The top and bottom rows each share a height."""
-    assert "const HOUSE_BOX_W = 30.7;" in JS and "const HOUSE_COL = { left: 2.5, mid: 35.2, right: 67.9 };" in JS
+    """Eight glass boxes in three columns, all one width, 1.5 % apart: strings / SOLAR / devices on top (all
+    three lines, so the house shows under them), temperatures and HOME in the middle, prices / SOC / GRID at
+    the bottom. The top and bottom rows each share a height."""
+    assert "const HOUSE_BOX_W = 31.33;" in JS and "const HOUSE_COL = { left: 1.5, mid: 34.33, right: 67.17 };" in JS
     boxes = re.findall(r'\{ id: "(\w+)", kind: "(\w+)", col: "(\w+)"', JS)
-    assert [(b, c) for b, _, c in boxes] == [("temps", "left"), ("solar", "mid"), ("prices", "right"), ("strings", "left"),
-                                             ("home", "right"), ("pcs", "left"), ("soc", "mid"), ("grid", "right")]
-    assert 'const HOUSE_SAME_HEIGHT = [["temps", "solar", "prices"], ["pcs", "soc", "grid"]];' in JS
+    assert [(b, c) for b, _, c in boxes] == [("strings", "left"), ("solar", "mid"), ("pcs", "right"), ("temps", "left"),
+                                             ("home", "right"), ("prices", "left"), ("soc", "mid"), ("grid", "right")]
+    assert 'const HOUSE_SAME_HEIGHT = [["strings", "solar", "pcs"], ["prices", "soc", "grid"]];' in JS
     # the box kinds are classes of their own (k-head, k-rows): an item's .head / .row styles must not reach the box
     assert '<div class="box k-${box.kind}"' in JS and ".box.k-rows" in JS
 
@@ -79,11 +80,14 @@ def test_labels_beside_their_values() -> None:
 
 
 def test_text_fits_its_box() -> None:
-    """A value too wide for its box shrinks that kind of text in every box together (never below 55 %), so
-    the boxes stay matched; with normal values nothing shrinks."""
-    assert "--hs: 1; --fs: 1; --ss: 1;" in JS
-    assert 'const kinds = { "--hs": visible(".head"), "--fs": visible(".flow"), "--ss": visible(".sl") };' in JS
-    assert "while (over() && scale > 0.55)" in JS
+    """Each box fits its own text: too wide, a heading's label shrinks first (to 60 %), then the values (to
+    55 %). With room to spare the numbers grow, up to HOUSE_GROW_MAX: the key numbers (SOLAR, SOC, GRID,
+    FIT / BUY) first, the rest a step smaller than the smallest key number."""
+    assert "--ls: 1; --hs: 1; --vs: 1; --fs: 1; --ss: 1;" in JS
+    assert 'shrink(box, "--ls", heads, 0.6);' in JS and 'shrink(box, "--hs", heads, 0.55);' in JS
+    assert 'const HOUSE_KEY_BOXES = ["solar", "soc", "grid", "prices"];' in JS
+    assert "const HOUSE_GROW_MAX = 1.25;" in JS and "const HOUSE_OTHER_STEP = 0.85;" in JS
+    assert "for (const id of HOUSE_KEY_BOXES) if (!this._boxes[id].hidden) grow(id, this._boxes[id]);" in JS
     assert "new ResizeObserver(() => this._layout())" in JS
 
 
@@ -106,10 +110,12 @@ def test_temperatures() -> None:
 
 
 def test_grid_box_lines() -> None:
-    """GRID: Import / Export / Idle, what importing costs now (at the buy price), and today's in and out."""
+    """GRID: Import / Export / Idle, what importing costs now (at the buy price), and today's In and Out;
+    one decimal from 10 kW up, like SOLAR."""
     assert 'const word = g.dir === "import" ? "Import" : g.dir === "export" ? "Export" : "Idle";' in JS
     assert 'if (g.dir === "import" && buy !== null) out.push(`Costing ${houseMoney(g.kw * buy * 100)}`);' in JS
-    assert "out.push(`In today ${kwh(st.import_today)}`, `Out today ${kwh(st.export_today)}`);" in JS
+    assert "out.push(`In ${kwh(st.import_today)}`, `Out ${kwh(st.export_today)}`);" in JS
+    assert "const dp = g.kw >= 10 ? 1 : 2;" in JS
     assert 'const houseMoney = (c) => (Math.abs(c) >= 100 ? `$${(c / 100).toFixed(2)}` : `${Math.round(c)}c`) + "/h";' in JS
 
 
