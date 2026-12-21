@@ -67,7 +67,7 @@ def test_boxes_in_three_columns_of_one_width() -> None:
                                              ("home", "right"), ("prices", "left"), ("soc", "mid"), ("grid", "right")]
     assert 'const HOUSE_SAME_HEIGHT = [["strings", "solar", "pcs"], ["prices", "soc", "grid"]];' in JS
     # the box kinds are classes of their own (k-head, k-rows): an item's .head / .row styles must not reach the box
-    assert '<div class="box k-${box.kind}"' in JS and ".box.k-rows" in JS
+    assert '<div class="box k-${box.kind}"' in JS and ".box.k-head > .it:not(.head)" in JS
 
 
 def test_labels_beside_their_values() -> None:
@@ -93,9 +93,11 @@ def test_text_fits_its_box() -> None:
 
 def test_bottom_row_keeps_its_height() -> None:
     """SOC and GRID keep room for their longest content, so the bottom row doesn't jump when a line comes or
-    goes (a full battery, the grid idle); their text sits in the middle."""
+    goes (a full battery, the grid idle). Every box's first line sits at its top and the rest spread down it,
+    so neighbouring boxes' top lines are level."""
     css = JS[JS.index('[data-box="soc"], [data-box="grid"] {'):]
-    assert css.index("justify-content: center;") < css.index("}") and "min-height: calc(" in css[:css.index("}")]
+    assert "min-height: calc(" in css[:css.index("}")]
+    assert "flex-direction: column; justify-content: space-between;" in JS
 
 
 def test_temperatures() -> None:

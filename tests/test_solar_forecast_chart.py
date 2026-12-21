@@ -89,11 +89,16 @@ def test_lines_tell_apart_in_every_theme() -> None:
 def test_header_numbers_match_their_lines() -> None:
     js = CARD.read_text()
     # each header number names the line it takes its colour from
-    stats = re.findall(r'\{ option: "show_(\w+)", label: "[^"]+", entity: "\w+",(?: attr: "\w+",)? line: "(\w+)" \}', js)
+    stats = re.findall(r'\{ option: "show_(\w+)", label: "[^"]+", entity: "\w+",(?: attr: "\w+",)? line: "(\w+)"(?:, rate: "\w+")? \}', js)
     assert dict(stats) == {
         "actual": "solar", "forecast": "forecast", "forecast10": "forecast10", "forecast90": "forecast90",
         "left": "forecast", "left10": "forecast10", "left90": "forecast90",
         "tomorrow": "forecast", "tomorrow10": "forecast10", "tomorrow90": "forecast90"}
+    # the numbers rated with rate_tomorrow: the forecasts against the battery, Actual by pace, Left never
+    rates = dict(re.findall(r'\{ option: "show_(\w+)",[^\n]*?rate: "(\w+)" \}', js))
+    assert rates == {
+        "actual": "pace", "forecast": "battery", "forecast10": "battery", "forecast90": "battery",
+        "tomorrow": "battery", "tomorrow10": "battery", "tomorrow90": "battery"}
 
 
 def test_no_dashed_lines() -> None:
