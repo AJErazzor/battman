@@ -95,7 +95,7 @@ const HOUSE_KEY_BOXES = ["solar", "soc", "grid", "prices"];
 const HOUSE_GROW_MAX = 1.25;      // the most a number grows (1.25 = a quarter bigger than its normal size)
 const HOUSE_OTHER_STEP = 0.85;
 const HOUSE_ROW_GAP = 6;
-// A row's name (PV2, Malachy PC, Outside) stays on one line: its number shrinks first, down to this much of
+// A row's name (PV2, Study PC, Outside) stays on one line: its number shrinks first, down to this much of
 // its normal size; only a name that still doesn't fit wraps.
 const HOUSE_ROW_MIN = 0.8;
 // The devices' numbers keep room for this many digits ("555 W"), so the box doesn't change as the reading
