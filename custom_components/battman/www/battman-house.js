@@ -5,9 +5,9 @@
 //
 // The numbers sit in glass boxes laid out in three columns of the same width:
 //
-//   temperatures   SOLAR           LEFT / FIT / BUY
-//   PV strings                     HOME
-//   devices        SOC             GRID
+//   PV strings         SOLAR           devices
+//   temperatures                       HOME
+//   LEFT / FIT / BUY   SOC             GRID
 //
 // Every item has its own settings, all optional. The defaults are Sigen's and Amber's entities by
 // name; the temperatures and the three devices have no default: they're drawn once you pick their
@@ -68,25 +68,33 @@ const HOUSE_BY_KEY = Object.fromEntries(HOUSE_ITEMS.map((i) => [i.key, i]));
 const HOUSE_MODES = ["highest", "average"];
 
 // The glass boxes the numbers go in. Three columns, all one width (% of the card):
-const HOUSE_BOX_W = 30.7;
-const HOUSE_COL = { left: 2.5, mid: 35.2, right: 67.9 };
+// 1.5 % at each edge of the card and 1.5 % between the boxes, so the boxes are as wide as they can be.
+const HOUSE_BOX_W = 31.33;
+const HOUSE_COL = { left: 1.5, mid: 34.33, right: 67.17 };
 // kind: head = first item is a heading (label left, value right) and the rest are lines under it;
 //       rows = one row per item (name left, value right; a long name wraps), spread down the box;
 //       prices = LEFT over its time, beside FIT over BUY.
 // at: top % or bottom % of the card. Every key sits in exactly one box.
+// The top row's boxes are all three lines, so the row is short and even and the house shows under it.
 const HOUSE_BOXES = [
-  { id: "temps", kind: "rows", col: "left", top: 2.5, keys: ["temperature", "temp2", "sigen_temp", "battery_temp"] },
+  { id: "strings", kind: "rows", col: "left", top: 2.5, keys: ["pv2", "pv1", "pv3"] },
   { id: "solar", kind: "head", col: "mid", top: 2.5, keys: ["solar", "solar_today", "sun"] },
-  { id: "prices", kind: "prices", col: "right", top: 2.5, keys: ["countdown", "sell", "buy"] },
-  { id: "strings", kind: "rows", col: "left", top: 27, keys: ["pv2", "pv1", "pv3"] },
+  { id: "pcs", kind: "rows", col: "right", top: 2.5, keys: ["pc1", "pc2", "pc3"] },
+  { id: "temps", kind: "rows", col: "left", top: 27, keys: ["temperature", "temp2", "sigen_temp", "battery_temp"] },
   { id: "home", kind: "head", col: "right", top: 27, keys: ["home", "home_today"] },
-  { id: "pcs", kind: "rows", col: "left", bottom: 3.5, keys: ["pc1", "pc2", "pc3"] },
+  { id: "prices", kind: "prices", col: "left", bottom: 3.5, keys: ["countdown", "sell", "buy"] },
   { id: "soc", kind: "head", col: "mid", bottom: 3.5, keys: ["battery", "battery_flow"] },
   { id: "grid", kind: "head", col: "right", bottom: 3.5, keys: ["grid", "grid_flow"] },
 ];
 // Boxes that share a height (the tallest wins), so rows of boxes line up: the top row, and the bottom row.
-// The strings box and HOME are each their own height.
-const HOUSE_SAME_HEIGHT = [["temps", "solar", "prices"], ["pcs", "soc", "grid"]];
+// The temperatures box and HOME are each their own height.
+const HOUSE_SAME_HEIGHT = [["strings", "solar", "pcs"], ["prices", "soc", "grid"]];
+// The key numbers (SOLAR, SOC, GRID, and FIT / BUY in the prices box): they grow first, as big as their box
+// lets them, and every other number stays a step smaller (HOUSE_OTHER_STEP of the smallest key number).
+const HOUSE_KEY_BOXES = ["solar", "soc", "grid", "prices"];
+const HOUSE_GROW_MAX = 1.25;      // the most a number grows (1.25 = a quarter bigger than its normal size)
+const HOUSE_OTHER_STEP = 0.85;
+const HOUSE_ROW_GAP = 6;          // px kept clear between a growing box and the row of boxes above / below it
 
 // The flow lines, as points on the picture: [left %, top %]. Where a line meets a box, the box's edge
 // is used (the box moves with its text).
@@ -162,35 +170,46 @@ const houseHm = (h) => {
   return `${Math.floor(mins / 60)}h ${mins % 60}m`;
 };
 
-// Text sizes: each kind of text shrinks together (one scale for all the boxes) when a value is too wide.
-// --hs: the headings (label and value), --fs: the coloured flow word, --ss: the small lines.
+// Text sizes, set per box by _layout: --ls a heading's label, --hs the heading (label and value), --vs the
+// numbers (grow to fill the box), --fs the coloured flow word, --ss the small lines.
 const HOUSE_CSS = `
   :host { display: block; }
   ha-card { position: relative; border: none; aspect-ratio: 395 / 450; container-type: inline-size; overflow: hidden;
-            --hs: 1; --fs: 1; --ss: 1; }
+            --ls: 1; --hs: 1; --vs: 1; --fs: 1; --ss: 1; }
   img.pic { position: absolute; display: block; height: auto; pointer-events: none; }
   svg.flows { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: hidden; }
   /* a glass box: the card's own surface, see-through, with one outline in the box's flow colour (--bc) */
-  .box { position: absolute; box-sizing: border-box; width: ${HOUSE_BOX_W}%; padding: 6px 9px; border-radius: 9px;
-         display: flex; flex-direction: column; gap: 1px; overflow: hidden;
-         background: color-mix(in srgb, var(--battman-surface-card, var(--ha-card-background, var(--card-background-color, #1c1c1c))) 62%, transparent);
+  /* (25 % of the card's colour: mostly see-through, so the house shows behind the numbers) */
+  .box { position: absolute; box-sizing: border-box; width: ${HOUSE_BOX_W}%; padding: 6px; border-radius: 9px;
+         display: flex; flex-direction: column; justify-content: space-between; gap: 1px; overflow: hidden;
+         background: color-mix(in srgb, var(--battman-surface-card, var(--ha-card-background, var(--card-background-color, #1c1c1c))) 25%, transparent);
          border: 1.2px solid color-mix(in srgb, var(--bc, var(--battman-text-muted, #888)) var(--bo, 45%), transparent); }
   .box[hidden] { display: none !important; }
-  .box.k-rows, [data-box="solar"] { justify-content: space-evenly; }
+  /* every box: its first line at the top (level with the boxes beside it), its last line at the bottom, the
+     lines between spread evenly. A heading box's items are laid out line by line for that (the heading
+     itself stays one row: label left, value right). */
+  .box.k-head > .it:not(.head) { display: contents; }
   /* SOC and GRID keep room for their longest content (heading, the coloured word, three small lines) plus a
-     little, so the bottom row doesn't jump when a line comes or goes (full battery, grid idle); the text sits
-     in the middle of the box */
-  [data-box="soc"], [data-box="grid"] { justify-content: center;
+     little, so the bottom row doesn't jump when a line comes or goes (full battery, grid idle) */
+  [data-box="soc"], [data-box="grid"] {
     min-height: calc(clamp(13px, 4.1cqw, 17px) * 1.15 + clamp(11px, 3.8cqw, 15px) * 1.2 + 3 * clamp(10px, 3.1cqw, 13px) * 1.22 + 4px + 12px + 2.4px + 1px); }
-  .box.k-prices { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; row-gap: 4px; align-content: start; }
+  .box.k-prices { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; row-gap: 4px; align-content: space-between; }
   .it { font-weight: bold; letter-spacing: -0.1px; cursor: pointer;
         font-family: var(--battman-font,var(--primary-font-family,var(--ha-font-family-body,Roboto,sans-serif))); }
   .it.noclick { cursor: default; }
   .it[hidden] { display: none !important; }
-  .p { font-size: calc(clamp(13px, 4.1cqw, 17px) * var(--hs)); line-height: 1.15; white-space: nowrap; }
-  .s { font-size: calc(clamp(11px, 3.6cqw, 15px) * var(--hs)); line-height: 1.1; white-space: nowrap; }
+  .p { font-size: calc(clamp(13px, 4.1cqw, 17px) * var(--hs) * var(--vs)); line-height: 1.15; white-space: nowrap; }
+  .s { font-size: calc(clamp(11px, 3.6cqw, 15px) * var(--hs) * var(--ls)); line-height: 1.1; white-space: nowrap; }
+  /* a unit (kW, kWh, %/h, °C, W): smaller than its number. Every number's unit is one size (13px on a
+     phone-size card), however big the number grew; in the small lines and the coloured word, 70 % of the line */
+  .u { font-size: 0.7em; margin-left: 0.12em; }
+  .p .u { font-size: clamp(10px, 3.33cqw, 13px); }
   .text { color: var(--primary-text-color); }
   .muted { color: var(--battman-text-muted, var(--secondary-text-color)); }
+  /* while power flows through a box, its labels take the box's flow colour (SOLAR and the strings amber,
+     HOME blue, SOC green / orange, GRID red / green): brighter than the grey, and tied to the box's line.
+     The temperatures, devices and prices have no flow, so their labels stay grey. */
+  .box[data-colour]:not([data-colour=""]) .head > .s, .box[data-colour]:not([data-colour=""]) .row .s { color: var(--bc); }
   /* a heading: its label on the left, its value on the right */
   .head { display: flex; justify-content: space-between; align-items: baseline; column-gap: 8px; }
   .head > div { flex: 0 0 auto; }
@@ -200,7 +219,7 @@ const HOUSE_CSS = `
   /* a row: name left (wraps when long, never shrinks), value right */
   .row { display: flex; justify-content: space-between; align-items: baseline; column-gap: 8px; }
   .row .s { flex: 1 1 auto; min-width: min-content; white-space: normal; font-size: clamp(10px, 3.1cqw, 13px); line-height: 1.2; }
-  .row .p { flex: 0 0 auto; margin-left: auto; font-size: clamp(11px, 3.6cqw, 15px); }
+  .row .p { flex: 0 0 auto; margin-left: auto; font-size: calc(clamp(11px, 3.6cqw, 15px) * var(--vs)); }
   /* the prices box: LEFT over its time, beside FIT over BUY (right-aligned) */
   .k-prices .it { display: flex; flex-direction: column; gap: 1px; }
   .k-prices [data-item="countdown"] { grid-column: 1; grid-row: 1; }
@@ -361,21 +380,86 @@ class BattmanHouseCard extends HTMLElement {
   }
 
   // Fit the text to the boxes, line the boxes up, then draw the lines to the boxes' edges.
+  // Every box fits its own text: a long value in one box never shrinks the others.
   _layout() {
     if (!this._card || !this._card.clientWidth) return;
-    const card = this._card;
-    // 1. every kind of text at full size, every box its own height
-    for (const v of ["--hs", "--fs", "--ss"]) card.style.setProperty(v, "1");
-    for (const el of Object.values(this._boxes)) el.style.height = "";
-    // 2. each kind of text: shrink it (all the boxes together) until every line fits, never below 55 %
-    const visible = (sel) => [...this.shadowRoot.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
-    const kinds = { "--hs": visible(".head"), "--fs": visible(".flow"), "--ss": visible(".sl") };
-    for (const [v, els] of Object.entries(kinds)) {
-      const over = () => els.some((e) => e.scrollWidth > e.clientWidth + 0.5);
-      let scale = 1;
-      while (over() && scale > 0.55) { scale = Math.round((scale - 0.03) * 100) / 100; card.style.setProperty(v, String(scale)); }
+    const H = this._card.clientHeight;
+    const boxes = Object.entries(this._boxes);
+    const step = (n, by) => Math.round((n + by) * 100) / 100;
+    const shown = (box, sel) => [...box.querySelectorAll(sel)].filter((e) => e.offsetParent !== null);
+    const tooWide = (els) => els.some((e) => e.scrollWidth > e.clientWidth + 0.5);
+
+    // 1. every text at its normal size, every box its own height
+    for (const [, box] of boxes) {
+      for (const v of ["--ls", "--hs", "--vs", "--fs", "--ss"]) box.style.removeProperty(v);
+      box.style.height = "";
     }
-    // 3. boxes that line up share a height; the strings box is at least as tall as the devices box
+
+    // 2. too wide? shrink, in this order: a heading's label (to 60 %), then the heading's value (to 55 %);
+    //    the coloured word and the small lines each on their own (to 55 %)
+    const shrink = (box, v, els, min) => {
+      let n = 1;
+      while (tooWide(els) && n > min) { n = Math.max(min, step(n, -0.03)); box.style.setProperty(v, String(n)); }
+    };
+    for (const [, box] of boxes) {
+      if (box.hidden) continue;
+      const heads = shown(box, ".head");
+      shrink(box, "--ls", heads, 0.6);
+      shrink(box, "--hs", heads, 0.55);
+      shrink(box, "--fs", shown(box, ".flow"), 0.55);
+      shrink(box, "--ss", shown(box, ".sl"), 0.55);
+    }
+
+    // 3. room to spare? grow the numbers (--vs), up to HOUSE_GROW_MAX. A box may grow until a line no longer
+    //    fits across, a row's name would wrap, or it would come within HOUSE_ROW_GAP of the boxes above or below
+    //    it. The key numbers go first and their label gives up room for them (to 60 %); every other number then
+    //    stays a step smaller than the smallest key number.
+    const def = Object.fromEntries(HOUSE_BOXES.map((b) => [b.id, b]));
+    const middle = (col) => HOUSE_BOXES.find((b) => b.col === col && b.top !== undefined && b.top > 10);
+    const limits = (id) => {
+      const b = def[id], mid = middle(b.col), midEl = mid && this._boxes[mid.id];
+      if (b.bottom !== undefined) {             // bottom row: below the middle box in its column (or half way down)
+        const above = midEl && !midEl.hidden ? midEl.offsetTop + midEl.offsetHeight : H * 0.55;
+        return { minTop: above + HOUSE_ROW_GAP };
+      }
+      if (b.top <= 10) return { maxBottom: H * 0.27 - HOUSE_ROW_GAP };    // top row: above the middle boxes (27 %)
+      return { maxBottom: H * 0.6 };                                     // middle boxes: down to 60 %
+    };
+    const px = (el) => parseFloat(getComputedStyle(el).fontSize);
+    const grow = (id, box, capPx) => {
+      const lim = limits(id), key = HOUSE_KEY_BOXES.includes(id);
+      const names = shown(box, ".row .s").map((e) => [e, e.offsetHeight]);
+      const fits = () => !tooWide(shown(box, ".head, .row, .k-prices .it, .flow, .sl"))
+        && box.scrollWidth <= box.clientWidth + 0.5
+        && names.every(([e, h]) => e.offsetHeight <= h + 1)
+        && (lim.maxBottom === undefined || box.offsetTop + box.offsetHeight <= lim.maxBottom)
+        && (lim.minTop === undefined || box.offsetTop >= lim.minTop)
+        && (!capPx || shown(box, ".p").every((p) => px(p) <= capPx));
+      let vs = 1, ls = parseFloat(box.style.getPropertyValue("--ls")) || 1;
+      while (vs < HOUSE_GROW_MAX) {
+        const next = Math.min(HOUSE_GROW_MAX, step(vs, 0.03));
+        box.style.setProperty("--vs", String(next));
+        // a key number too wide for its row takes the room from its label first
+        while (key && !fits() && ls > 0.6) { ls = Math.max(0.6, step(ls, -0.03)); box.style.setProperty("--ls", String(ls)); }
+        if (!fits()) { box.style.setProperty("--vs", String(vs)); break; }
+        vs = next;
+      }
+      // then give the label back whatever the number doesn't need
+      while (ls < 1) {
+        const back = Math.min(1, step(ls, 0.03));
+        box.style.setProperty("--ls", String(back));
+        if (!fits()) { box.style.setProperty("--ls", String(ls)); break; }
+        ls = back;
+      }
+    };
+    for (const id of HOUSE_KEY_BOXES) if (!this._boxes[id].hidden) grow(id, this._boxes[id]);
+    // the smallest key heading number (FIT / BUY sit under their label, so the heading ones set the step)
+    const keyPx = HOUSE_KEY_BOXES.filter((id) => id !== "prices" && !this._boxes[id].hidden)
+      .map((id) => this._boxes[id].querySelector(".head .p")).filter(Boolean).map(px);
+    const otherCap = keyPx.length ? Math.min(...keyPx) * HOUSE_OTHER_STEP : 0;
+    for (const [id, box] of boxes) if (!box.hidden && !HOUSE_KEY_BOXES.includes(id)) grow(id, box, otherCap);
+
+    // 4. boxes that line up share a height
     const height = (id) => (this._boxes[id].hidden ? 0 : this._boxes[id].offsetHeight);
     for (const ids of HOUSE_SAME_HEIGHT) {
       const h = Math.max(...ids.map(height));
@@ -499,10 +583,12 @@ class BattmanHouseCard extends HTMLElement {
   _html(key, st, num, has) {
     // a label and its value (no label: just the value). Every label is the theme's muted text colour;
     // colour: the value's theme colour (instead of the text colour)
+    // a number's unit (kW, kWh, %/h, °C, W) in its own smaller span, so the number keeps the room
+    const unit = (t) => String(t).replace(/(\d)\s?(kWh|kW|%\/h|°C|°F|W)(?![A-Za-z])/g, '$1<span class="u">$2</span>');
     const two = (p, sec, colour = "") =>
-      `${sec ? `<div class="s muted">${esc(sec)}</div>` : ""}<div class="p ${colour ? "" : "text"}"${colour ? ` style="color:var(--battman-${colour})"` : ""}>${p}</div>`;
+      `${sec ? `<div class="s muted">${esc(sec)}</div>` : ""}<div class="p ${colour ? "" : "text"}"${colour ? ` style="color:var(--battman-${colour})"` : ""}>${unit(p)}</div>`;
     // small lines, one per line of text
-    const lines = (list) => list.map((t) => `<div class="sl muted">${esc(t)}</div>`).join("");
+    const lines = (list) => list.map((t) => `<div class="sl muted">${unit(esc(t))}</div>`).join("");
     // Solar power / Solar today can add a second sensor (a third-party inverter) to the first
     const sum2 = () => { const a = num(st.entity), b = st.entity2 ? num(st.entity2) : null; return a === null && b === null ? null : (a || 0) + (b || 0); };
     const v = key === "solar" || key === "solar_today" ? sum2() : num(st.entity);
@@ -531,7 +617,8 @@ class BattmanHouseCard extends HTMLElement {
         return `<div class="s muted" style="text-transform:uppercase">${esc(st.label)}</div>
           <div class="p" style="color:var(--battman-text-bright,var(--primary-text-color))"><battman-countdown></battman-countdown></div>`;
       case "solar":
-        return two(`${v !== null && v > 0 ? houseRound(v, 2) : 0} kW`, st.label);
+        // from 10 kW up one decimal (12.3 kW), so the number fits beside its label at full size
+        return two(`${v !== null && v > 0 ? houseRound(v, v >= 10 ? 1 : 2) : 0} kW`, st.label);
       case "home":
         return two(`${v === null ? dash : houseRound(v, 1)} kW`, st.label);
       case "solar_today":
@@ -596,11 +683,12 @@ class BattmanHouseCard extends HTMLElement {
           out.push(v > 0 ? `${houseHm((cap - (soc / 100) * cap) / v)} to full` : v < 0 ? `${houseHm(((soc / 100) * cap) / Math.abs(v))} to empty` : "—");
           if (soc < 100) out.push(`${houseRound(((100 - soc) / 100) * cap, 1)} kWh to full`);
         }
-        return `<div class="flow" style="color:var(--battman-${colour})">${top}</div>` + lines(out);
+        return `<div class="flow" style="color:var(--battman-${colour})">${unit(top)}</div>` + lines(out);
       }
       case "grid": {
         const g = houseGrid(num(st.import), num(st.export));
-        const t = g.dir === "import" ? houseRound(g.kw, 2) : g.dir === "export" ? houseRound(-g.kw, 2) : "0";
+        const dp = g.kw >= 10 ? 1 : 2;   // from 10 kW up one decimal (12.3 kW), like SOLAR
+        const t = g.dir === "import" ? houseRound(g.kw, dp) : g.dir === "export" ? houseRound(-g.kw, dp) : "0";
         return two(`${t} kW`, st.label);
       }
       case "grid_flow": {
@@ -613,7 +701,7 @@ class BattmanHouseCard extends HTMLElement {
         if (g.dir === "import" && buy !== null) out.push(`Costing ${houseMoney(g.kw * buy * 100)}`);
         // today's bought and sold, both always
         const kwh = (id) => (id && has(id) && num(id) !== null ? `${houseRound(num(id), 2)} kWh` : dash);
-        out.push(`In today ${kwh(st.import_today)}`, `Out today ${kwh(st.export_today)}`);
+        out.push(`In ${kwh(st.import_today)}`, `Out ${kwh(st.export_today)}`);
         return `<div class="flow" style="color:${colour}">${word}</div>` + lines(out);
       }
     }

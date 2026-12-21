@@ -89,11 +89,16 @@ def test_lines_tell_apart_in_every_theme() -> None:
 def test_header_numbers_match_their_lines() -> None:
     js = CARD.read_text()
     # each header number names the line it takes its colour from
-    stats = re.findall(r'\{ option: "show_(\w+)", label: "[^"]+", entity: "\w+",(?: attr: "\w+",)? line: "(\w+)" \}', js)
+    stats = re.findall(r'\{ option: "show_(\w+)", label: "[^"]+", entity: "\w+",(?: attr: "\w+",)? line: "(\w+)"(?:, rate: "\w+")? \}', js)
     assert dict(stats) == {
         "actual": "solar", "forecast": "forecast", "forecast10": "forecast10", "forecast90": "forecast90",
         "left": "forecast", "left10": "forecast10", "left90": "forecast90",
         "tomorrow": "forecast", "tomorrow10": "forecast10", "tomorrow90": "forecast90"}
+    # the numbers rated with rate_tomorrow: the forecasts against the battery, Actual by pace, Left never
+    rates = dict(re.findall(r'\{ option: "show_(\w+)",[^\n]*?rate: "(\w+)" \}', js))
+    assert rates == {
+        "actual": "pace", "forecast": "battery", "forecast10": "battery", "forecast90": "battery",
+        "tomorrow": "battery", "tomorrow10": "battery", "tomorrow90": "battery"}
 
 
 def test_no_dashed_lines() -> None:
@@ -110,7 +115,7 @@ def _node(code: str):
 def test_the_figures() -> None:
     out = _node(f"""
 import {{ dayStart, rangeWindow, grid, forecastPoints, forecastOnGrid, historyOnGrid, solarOffBlocks, kwAxisMax, kwAxisStep, num,
-  sunHours, tomorrowRating }}
+  sunHours, tomorrowRating, paceRating }}
   from "{DATA.as_uri()}";
 const TZ = "Australia/Adelaide";
 const H = 3600000;
@@ -178,9 +183,14 @@ console.log(JSON.stringify({{
   // against a 40 kWh battery, red below half: full / nearly / bad; nothing to go on: null
   rating: [[45, 40], [40, 40], [39.9, 40], [20, 40], [19.9, 40], [30, 40, 80], [null, 40], [30, null], [30, 0]]
     .map(([k, c, r]) => tomorrowRating(k, c, r)),
+  // pace: actual against forecast - left (expected 10 by now): 90%+ / 75%+ / under; under 1 kWh expected,
+  // or a figure missing: null
+  pace: [[12, 50, 40], [9, 50, 40], [8.9, 50, 40], [7.5, 50, 40], [7.4, 50, 40], [0.2, 50, 49.5], [null, 50, 40], [9, 50, null]]
+    .map(([a, f, l]) => paceRating(a, f, l)),
   nums: [num("1.5"), num(""), num("unknown"), num(null), num(0)],
 }}));
 """)
+    assert out["pace"] == ["full", "full", "nearly", "nearly", "bad", None, None, None]
     assert out["midnightLocal"] == "2026-12-06T00:00:00.000Z"   # midnight in Adelaide
     assert out["today"] == [0, 24]
     assert out["h24"] == [-12, 12]
@@ -355,7 +365,11 @@ def test_solar_forecast_chart_in_a_browser() -> None:
     assert grey["forecastFill"] == "origin" and grey["shaded"] == ["Forecast", "Forecast 10%"]
     # rate_tomorrow: 61.7 under the 64 kWh battery (yellow), 37.8 under 60% of it (red), 65.6 fills it (green)
     assert out["rated"]["tomorrowColours"] == ["Forecast=--battman-yellow", "10%=--battman-red", "90%=--battman-green"]
-    assert out["rated"]["todayColours"][1] == "Forecast=--battman-amber"   # today's numbers keep their lines' colours
+    # and today: Actual 26.8 against 57.7 expected by now (70 - 12.3) is 46%: red; Forecast 70 fills the
+    # battery: green; 10% 42.5 is under it but over 60%: yellow; Left and Left 10% keep their lines' colours
+    assert out["rated"]["todayColours"] == [
+        "Actual=--battman-red", "Forecast=--battman-green", "Forecast 10%=--battman-yellow",
+        "Left=--battman-amber", "Left 10%=--battman-sky"]
     # kw_wide_steps under 10 kW: still the next whole kW (8.8 with 90%), a line every kW
     assert out["wide"]["kwMax"] == 9 and out["wide"]["kwStep"] == 1
     # Solar off: drawn over the forecast's areas, under the solar line

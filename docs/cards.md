@@ -252,10 +252,15 @@ so its options editor shows each as it is.
   `show_left90`, `show_tomorrow`, `show_tomorrow10`, `show_tomorrow90`). The 90% figures and the Tomorrow row
   start off. With all three Tomorrow figures off, the Tomorrow row goes. Each number is in its line's
   colour (Actual orange, Forecast and Left amber, 10% sky, 90% green), so you can match it to the chart.
-- **Tomorrow against the battery** (`rate_tomorrow`, off to start): the Tomorrow numbers in green when
-  they'd fill the battery (at least its capacity), yellow when nearly, and red when under
-  `tomorrow_red_below` % of it (50). The capacity comes from `battery_capacity` (Sigen's rated energy
-  capacity to start). Today's numbers keep their lines' colours.
+- **How the day's doing** (`rate_tomorrow`, off to start): the header numbers in green, yellow or red.
+  - The forecasts (today's Forecast, 10% and 90%, and the Tomorrow row) against the battery: green when
+    they'd fill it (at least its capacity), yellow when nearly, and red when under `tomorrow_red_below` %
+    of it (50). The capacity comes from `battery_capacity` (Sigen's rated energy capacity to start).
+  - Today's **Actual** by pace: against what Solcast expected by now (today's Forecast minus Left). Green
+    at 90% of that or more, yellow at 75% or more, red under. It keeps its orange until Solcast expected
+    at least 1 kWh, so early-morning crumbs don't read as a bad day.
+  - **Left**, **Left 10%** and **Left 90%** keep their lines' colours: they always run down to 0, so they'd
+    go red every afternoon. Today's actual in the bars stays orange too.
 - **Lines**: just solar, on one kW scale: solar power, Solcast's forecast (a faint fill), its 10% and its
   90% (off to start). `line_solar`, `line_forecast`, `line_forecast10` and `line_forecast90` turn each one
   on or off; a line turned off isn't drawn at all. `shade_forecast` (on to start) draws the forecast and its
@@ -384,21 +389,22 @@ The numbers sit in see-through glass boxes, in three columns of one width:
 
 | Left | Middle | Right |
 |---|---|---|
-| Temperatures | SOLAR (power, today, next sunset or sunrise) | LEFT (the price countdown), FIT, BUY |
-| PV strings | | HOME (power, today) |
-| Devices | SOC | GRID |
+| PV strings | SOLAR (power, today, next sunset or sunrise) | Devices |
+| Temperatures | | HOME (power, today) |
+| LEFT (the price countdown), FIT, BUY | SOC | GRID |
 
 Each box's outline takes the colour of what flows through it (solar amber, home blue, charging green,
-discharging orange, importing red, exporting green); the others are grey. The boxes along the top share a
-height, and so do the boxes along the bottom. SOC and GRID keep room for their longest content, so the bottom
+discharging orange, importing red, exporting green); the others are grey. The glass is mostly clear, so the
+house shows through. The boxes along the top share a height (three lines each, so the house shows under them),
+and so do the boxes along the bottom. SOC and GRID keep room for their longest content, so the bottom
 row doesn't change height when a line comes or goes. A box with nothing in it isn't drawn.
 
-- **SOLAR**: power, today's kWh, and the next sunset by day or the next sunrise after dark (HA's `sun.sun`, in
+- **SOLAR**: power (one decimal from 10 kW up), today's kWh, and the next sunset by day or the next sunrise after dark (HA's `sun.sun`, in
   HA's time zone).
 - **SOC**: the charge (%), then charging or discharging (kW), the kWh in the battery and the rate (%/h), the time
   to full or empty, and the kWh still to full (none when full).
-- **GRID**: grid power, Import / Export / Idle, what importing costs right now at the buy price (e.g. `Costing
-  31c/h`, `$5.42/h` from a dollar), and today's in and out (kWh).
+- **GRID**: grid power (one decimal from 10 kW up), Import / Export / Idle, what importing costs right now at
+  the buy price (e.g. `Costing 31c/h`, `$5.42/h` from a dollar), and today's **In** and **Out** (kWh).
 - **Temperatures**: up to four rows, each with its own text: **Outside temperature** (a weather entity or a
   sensor; "Outside" to start), **Second temperature** (any sensor; "Inside" to start), **Sigen temperature**
   (up to three sensors, e.g. the battery cells and the inverter, shown as the hottest or their average:
@@ -406,8 +412,9 @@ row doesn't change height when a line comes or goes. A box with nothing in it is
 - **PV strings and devices**: one row each, name on the left and value on the right. A long name wraps onto a
   second line instead of running into its value.
 
-If a value is too wide for its box, that kind of text (headings, the coloured line, the small lines) shrinks a
-little in every box together, so the boxes stay matched. With everyday values nothing shrinks.
+Each box fits its own text. If a value is too wide, the heading's label shrinks first, then the value. With room
+to spare the numbers grow (up to a quarter bigger): the key numbers first (SOLAR, SOC, GRID, FIT and BUY), and
+every other number stays a step smaller than them. Units are one size on every number.
 
 The **Flow lines** run in the flow's colour and plug into the boxes with a pulsing dot. One pulse follows the power
 at one speed: from the panels into the battery, out to the gateway, then on to the house and the grid (from the

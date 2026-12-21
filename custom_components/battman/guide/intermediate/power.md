@@ -28,21 +28,21 @@ In the dashboard editor, the cards drawn from Battman's card files (every card h
 The house picture with live numbers in glass boxes over it: Amber's buy and feed-in prices, solar, home, grid and battery power, temperatures, and lines that move while power flows. Tap a number to open its sensor. The card draws itself, so it needs no other custom card.
 <!-- /guide:summary -->
 
-![The House card: a picture of a house with glass boxes over it in three columns: temperatures, solar and the prices along the top, the PV strings and home in the middle, the battery and the grid along the bottom, joined by lines that move while power flows.](../../www/guide-images/power-house.png)
+![The House card: a picture of a house with glass boxes over it in three columns: the PV strings, solar and the devices along the top, temperatures and home in the middle, the prices, the battery and the grid along the bottom, joined by lines that move while power flows.](../../www/guide-images/power-house.png)
 
 ### What you read
 
 | Item | Shows |
 |---|---|
 | **FIT** and **BUY** | Amber's feed-in and buy prices in c, coloured by price band (see the [price grid](#amber5minpricegrid)). **LEFT** counts down to the next 5-minute price. |
-| **SOLAR** | The plant's solar power in kW, then **Today** kWh, then the next **Sunset** (by day) or **Sunrise** (after dark). |
+| **SOLAR** | The plant's solar power in kW (one decimal from 10 kW up), then **Today** kWh, then the next **Sunset** (by day) or **Sunrise** (after dark). |
 | **PV2**, **PV1**, **PV3** | Each string's share of the solar power, not the string sensor's own reading. |
 | **HOME** | Home power in kW, with **Today** kWh under it. |
 | **SOC** | Battery level in %. Under it, in green "Chg 2.4 kW", in dark red "Dischg", or "Floating"; then the kWh in the battery and the rate in %/h; the time "to full" or "to empty"; and the kWh "to full" (not shown at 100%). |
-| **GRID** | Grid power in kW: positive is importing, negative is exporting. Anything under 50 W shows 0. Under it, **Import** (dark red), **Export** (green) or **Idle**; while importing, what it costs right now at the buy price (e.g. "Costing 31c/h"); then today's **In today** and **Out today** kWh. |
+| **GRID** | Grid power in kW: positive is importing, negative is exporting. Anything under 50 W shows 0. Under it, **Import** (dark red), **Export** (green) or **Idle**; while importing, what it costs right now at the buy price (e.g. "Costing 31c/h"); then today's **In** and **Out** kWh. |
 | Temperatures, **Device 1** to **Device 3** | Drawn only once you pick a sensor for them. Up to four temperature rows: **Outside**, a second sensor, **Sigen** (the hottest, or the average, of up to three sensors) and **Battery**. A sensor with no reading shows a dash. |
 
-Each box's outline takes the colour of what flows through it: amber for solar, blue for home, green while charging or exporting, orange while discharging, red while importing. The other boxes are grey. If a number is too wide for its box, that kind of text shrinks a little in every box together.
+Each box's outline takes the colour of what flows through it: amber for solar, blue for home, green while charging or exporting, orange while discharging, red while importing. The other boxes are grey. Each box fits its own text: a number too wide shrinks its label first, then itself; with room to spare the key numbers (SOLAR, SOC, GRID, FIT and BUY) grow a little bigger.
 
 The lines move while solar is producing, the house is drawing power, the battery is charging or discharging, and the grid is importing or exporting. One pulse follows the power: from the panels into the battery, out to the gateway, then on to the house and the grid. On a phone or computer set to reduce motion, the lines stay still.
 

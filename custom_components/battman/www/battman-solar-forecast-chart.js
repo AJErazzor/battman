@@ -5,6 +5,8 @@
 //   - lines: solar power, Solcast's forecast (a faint fill) and its 10% / 90%
 //   - shading where the panels made nothing while Solcast expected sun ("Solar off")
 //   - a dotted Now marker, and Today / 24h / 48h / 7d pills
+// With rate_tomorrow, the header numbers go green / yellow / red: the forecasts against the battery,
+// today's Actual by pace against Solcast's forecast so far.
 // Or, with the Curve / Bars switch at the top right, as bars (kWh):
 //   - a bar a day for the next 7 days: solid up to Solcast's 10%, in green / yellow / red against the
 //     battery (fills it / nearly / under tomorrow_red_below %), faded on up to the forecast in the
@@ -20,7 +22,7 @@ import {
   DEFAULT_RANGE, DEFAULT_STYLE, RANGES, SERIES, STEP_MS, STYLES,
   dayStart, forecastOnGrid, forecastPoints, grid, historyOnGrid, hourStarts, hourlyActual, hourlyForecast,
   kwAxisMax, kwAxisStep, kwhAxisMax, num, rangeWindow, solarOffBlocks,
-  sunHours, tomorrowRating, tzOffsetMs,
+  paceRating, sunHours, tomorrowRating, tzOffsetMs,
 } from "./battman-solar-forecast-data.js";
 
 const SAVE_KEY = "battman.solarForecastChart";
@@ -50,8 +52,9 @@ const DEFAULTS = {
   show_tomorrow: false,
   show_tomorrow10: false,
   show_tomorrow90: false,
-  // the Tomorrow numbers coloured against the battery: green (fills it), yellow (nearly),
-  // red (under tomorrow_red_below % of it). Off: each in its line's colour, like today's.
+  // the header numbers coloured green / yellow / red. The forecasts (today's and tomorrow's) against the
+  // battery: fills it / nearly / under tomorrow_red_below % of it. Today's Actual by pace against what
+  // Solcast expected by now: 90%+ / 75%+ / under. Left keeps its colour. Off: each in its line's colour.
   rate_tomorrow: false,
   tomorrow_red_below: 50,
   // the chart
@@ -77,23 +80,28 @@ const CONFIG_KEYS = ["type", "grid_options", "view_layout", "visibility", ...Obj
 // ---- the header numbers ----
 // option: its show_ key; entity: the option naming its sensor; attr: an attribute instead of the state.
 // line: the chart line it goes with, whose colour it takes (so a number and its line or area match).
+// rate: with rate_tomorrow on, the number is coloured green / yellow / red instead of its line's colour:
+//   "battery": against the battery's capacity (tomorrowRating)
+//   "pace":    today's actual against what Solcast expected by now (paceRating)
+//   none:      keeps its line's colour (Left: it always runs down to 0, so it would go red every afternoon)
 const TODAY_STATS = [
-  { option: "show_actual", label: "Actual", entity: "solar_today", line: "solar" },
-  { option: "show_forecast", label: "Forecast", entity: "forecast_today", line: "forecast" },
-  { option: "show_forecast10", label: "Forecast 10%", entity: "forecast_today", attr: "estimate10", line: "forecast10" },
-  { option: "show_forecast90", label: "Forecast 90%", entity: "forecast_today", attr: "estimate90", line: "forecast90" },
+  { option: "show_actual", label: "Actual", entity: "solar_today", line: "solar", rate: "pace" },
+  { option: "show_forecast", label: "Forecast", entity: "forecast_today", line: "forecast", rate: "battery" },
+  { option: "show_forecast10", label: "Forecast 10%", entity: "forecast_today", attr: "estimate10", line: "forecast10", rate: "battery" },
+  { option: "show_forecast90", label: "Forecast 90%", entity: "forecast_today", attr: "estimate90", line: "forecast90", rate: "battery" },
   { option: "show_left", label: "Left", entity: "forecast_remaining", line: "forecast" },
   { option: "show_left10", label: "Left 10%", entity: "forecast_remaining", attr: "estimate10", line: "forecast10" },
   { option: "show_left90", label: "Left 90%", entity: "forecast_remaining", attr: "estimate90", line: "forecast90" },
 ];
 const TOMORROW_STATS = [
-  { option: "show_tomorrow", label: "Forecast", entity: "forecast_tomorrow", line: "forecast" },
-  { option: "show_tomorrow10", label: "10%", entity: "forecast_tomorrow", attr: "estimate10", line: "forecast10" },
-  { option: "show_tomorrow90", label: "90%", entity: "forecast_tomorrow", attr: "estimate90", line: "forecast90" },
+  { option: "show_tomorrow", label: "Forecast", entity: "forecast_tomorrow", line: "forecast", rate: "battery" },
+  { option: "show_tomorrow10", label: "10%", entity: "forecast_tomorrow", attr: "estimate10", line: "forecast10", rate: "battery" },
+  { option: "show_tomorrow90", label: "90%", entity: "forecast_tomorrow", attr: "estimate90", line: "forecast90", rate: "battery" },
 ];
 // grey_forecast: the forecast numbers in this grey (Actual keeps solar's colour)
 const GREY_TEXT = "--battman-text-muted";
-// rate_tomorrow: the Tomorrow numbers' colours, by how they compare with the battery's capacity
+// rate_tomorrow: the header numbers' colours, by how they compare with the battery's capacity (or, for
+// today's Actual, with the pace Solcast expected)
 const RATING_COLOUR = { full: "--battman-green", nearly: "--battman-yellow", bad: "--battman-red" };
 
 // ---- the lines: their option, sensor and theme colour ----
@@ -165,7 +173,7 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
         bool("show_left90", "Left 90%")] }] },
       { name: "", type: "expandable", title: "Header: tomorrow", schema: [{ name: "", type: "grid", schema: [
         bool("show_tomorrow", "Forecast"), bool("show_tomorrow10", "10%"), bool("show_tomorrow90", "90%"),
-        bool("rate_tomorrow", "Colour against the battery")] },
+        bool("rate_tomorrow", "Colour how today and tomorrow are doing")] },
         { name: "tomorrow_red_below", label: "Red below (% of the battery)",
           selector: { number: { min: 0, max: 100, step: 5, mode: "box", unit_of_measurement: "%" } } }] },
       { name: "", type: "expandable", title: "Chart", schema: [
@@ -319,7 +327,7 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
     };
 
     // ---- the header ----
-    // rated: colour each number by how it compares with the battery (the Tomorrow row, with rate_tomorrow)
+    // rated (rate_tomorrow): colour each number that has a rate by how it's doing, green / yellow / red
     function statsHtml(list, rated = false) {
       const capacity = rated ? reading(O.battery_capacity) : null;
       return list
@@ -328,8 +336,8 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
           const v = reading(O[s.entity], s.attr);
           // the colour of its line; in grey_forecast, the forecasts in grey
           let colour = O.grey_forecast && s.line !== "solar" ? GREY_TEXT : LINE[s.line].colour;
-          // rated: green / yellow / red against the battery instead (no number or no capacity: as above)
-          const rating = rated ? tomorrowRating(v, capacity, O.tomorrow_red_below) : null;
+          // rated: green / yellow / red instead (no rating to give, e.g. no capacity: as above)
+          const rating = rated ? statRating(s, v, capacity) : null;
           if (rating) colour = RATING_COLOUR[rating];
           return `<div class="stat">
               <div class="v" style="color:var(${colour})">${v === null ? "–" : v.toFixed(1)}</div>
@@ -338,9 +346,21 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
         })
         .join("");
     }
+    // A header number's rating (full / nearly / bad), or null for none, by its rate:
+    //   battery: the number against the battery's capacity
+    //   pace:    today's actual against Solcast's forecast so far (today's forecast - what's left)
+    function statRating(stat, value, capacity) {
+      if (stat.rate === "battery") {
+        return tomorrowRating(value, capacity, O.tomorrow_red_below);
+      }
+      if (stat.rate === "pace") {
+        return paceRating(value, reading(O.forecast_today), reading(O.forecast_remaining));
+      }
+      return null;
+    }
     function drawHeader() {
       $("titleEl").innerHTML = `${esc(O.title)} <small>· kWh today</small>`;
-      $("today").innerHTML = statsHtml(TODAY_STATS);
+      $("today").innerHTML = statsHtml(TODAY_STATS, O.rate_tomorrow);
       $("today").style.display = $("today").innerHTML ? "" : "none";
       const tmrw = statsHtml(TOMORROW_STATS, O.rate_tomorrow);
       $("tomorrow").innerHTML = tmrw;
@@ -438,7 +458,13 @@ class BattmanSolarForecastChartCard extends BattmanCardBase {
       }
       const needed = new Set();
       for (const s of TODAY_STATS.concat(TOMORROW_STATS)) if (O[s.option]) needed.add(s.entity);
-      if (O.rate_tomorrow && TOMORROW_STATS.some((s) => O[s.option])) needed.add("battery_capacity");
+      // rate_tomorrow: the battery for the forecasts' colours; today's forecast and what's left for the Actual's pace
+      const rated = O.rate_tomorrow ? TODAY_STATS.concat(TOMORROW_STATS).filter((s) => O[s.option] && s.rate) : [];
+      if (rated.some((s) => s.rate === "battery")) needed.add("battery_capacity");
+      if (rated.some((s) => s.rate === "pace")) {
+        needed.add("forecast_today");
+        needed.add("forecast_remaining");
+      }
       for (const sd of shownLines) needed.add(LINE[sd.id].entity || "forecast_today");
       const bad = [...needed].filter((k) => !card.hass.states[O[k]]).map((k) => k + " → " + O[k]);
       FATAL = bad.length ? "Entity not found: " + bad.join(", ") + " (set it in the card's options, or turn that figure off)." : null;
