@@ -258,7 +258,7 @@ make(JSON.parse(new URLSearchParams(location.search).get("cfg") || "{}"));
   await waitChart();
   await p.waitForTimeout(200);
   out.grey = await info();
-  // rate_tomorrow: the Tomorrow numbers against the battery (64 kWh, red under 60%: 38.4)
+  // rate_tomorrow: the forecasts against the battery (64 kWh, red under 60%: 38.4), Actual by pace
   await p.evaluate(() => make({ show_tomorrow: true, show_tomorrow10: true, show_tomorrow90: true,
     rate_tomorrow: true, tomorrow_red_below: 60 }));
   await waitChart();

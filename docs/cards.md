@@ -252,10 +252,15 @@ so its options editor shows each as it is.
   `show_left90`, `show_tomorrow`, `show_tomorrow10`, `show_tomorrow90`). The 90% figures and the Tomorrow row
   start off. With all three Tomorrow figures off, the Tomorrow row goes. Each number is in its line's
   colour (Actual orange, Forecast and Left amber, 10% sky, 90% green), so you can match it to the chart.
-- **Tomorrow against the battery** (`rate_tomorrow`, off to start): the Tomorrow numbers in green when
-  they'd fill the battery (at least its capacity), yellow when nearly, and red when under
-  `tomorrow_red_below` % of it (50). The capacity comes from `battery_capacity` (Sigen's rated energy
-  capacity to start). Today's numbers keep their lines' colours.
+- **How the day's doing** (`rate_tomorrow`, off to start): the header numbers in green, yellow or red.
+  - The forecasts (today's Forecast, 10% and 90%, and the Tomorrow row) against the battery: green when
+    they'd fill it (at least its capacity), yellow when nearly, and red when under `tomorrow_red_below` %
+    of it (50). The capacity comes from `battery_capacity` (Sigen's rated energy capacity to start).
+  - Today's **Actual** by pace: against what Solcast expected by now (today's Forecast minus Left). Green
+    at 90% of that or more, yellow at 75% or more, red under. It keeps its orange until Solcast expected
+    at least 1 kWh, so early-morning crumbs don't read as a bad day.
+  - **Left**, **Left 10%** and **Left 90%** keep their lines' colours: they always run down to 0, so they'd
+    go red every afternoon. Today's actual in the bars stays orange too.
 - **Lines**: just solar, on one kW scale: solar power, Solcast's forecast (a faint fill), its 10% and its
   90% (off to start). `line_solar`, `line_forecast`, `line_forecast10` and `line_forecast90` turn each one
   on or off; a line turned off isn't drawn at all. `shade_forecast` (on to start) draws the forecast and its

@@ -208,6 +208,26 @@ export function tomorrowRating(kwh, capacity, redBelow = 50) {
   return "nearly";
 }
 
+// Pace: how today's actual compares with what Solcast expected by now, for the Actual number's colour.
+// Expected by now = today's forecast - the forecast still left today.
+//   "full":   at least PACE_GREEN of expected (on pace, or ahead)
+//   "nearly": at least PACE_YELLOW of expected (a bit behind)
+//   "bad":    under that (well behind)
+// null when a figure is missing, or Solcast expected under PACE_MIN_KWH by now: early in the morning
+// the figures are so small that 0.2 against 0.3 would read as "well behind" (the number keeps its colour).
+export const PACE_GREEN = 0.9;
+export const PACE_YELLOW = 0.75;
+export const PACE_MIN_KWH = 1;
+export function paceRating(actual, forecast, left) {
+  if ([actual, forecast, left].some((v) => v === null || v === undefined)) return null;
+  const expected = forecast - left;
+  if (expected < PACE_MIN_KWH) return null;
+  const pace = actual / expected;
+  if (pace >= PACE_GREEN) return "full";
+  if (pace >= PACE_YELLOW) return "nearly";
+  return "bad";
+}
+
 // ---- the Bars style: kWh in bars (a bar a day, or a bar an hour for a tapped day) ----
 
 // The card's two looks: the lines (Curve) and the bars (Bars).
