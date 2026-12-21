@@ -94,7 +94,13 @@ const HOUSE_SAME_HEIGHT = [["strings", "solar", "pcs"], ["prices", "soc", "grid"
 const HOUSE_KEY_BOXES = ["solar", "soc", "grid", "prices"];
 const HOUSE_GROW_MAX = 1.25;      // the most a number grows (1.25 = a quarter bigger than its normal size)
 const HOUSE_OTHER_STEP = 0.85;
-const HOUSE_ROW_GAP = 6;          // px kept clear between a growing box and the row of boxes above / below it
+const HOUSE_ROW_GAP = 6;
+// A row's name (PV2, Study PC, Outside) stays on one line: its number shrinks first, down to this much of
+// its normal size; only a name that still doesn't fit wraps.
+const HOUSE_ROW_MIN = 0.8;
+// The devices' numbers keep room for this many digits ("555 W"), so the box doesn't change as the reading
+// goes from 99 W to 124 W: the size is the same for any reading up to 999.
+const HOUSE_DEVICE_DIGITS = 3;          // px kept clear between a growing box and the row of boxes above / below it
 
 // The flow lines, as points on the picture: [left %, top %]. Where a line meets a box, the box's edge
 // is used (the box moves with its text).
@@ -216,10 +222,15 @@ const HOUSE_CSS = `
   /* the coloured word under a heading (Chg 2.1 kW, Import), and the small lines under that */
   .flow { font-size: calc(clamp(11px, 3.8cqw, 15px) * var(--fs)); line-height: 1.2; white-space: nowrap; }
   .sl { font-size: calc(clamp(10px, 3.1cqw, 13px) * var(--ss)); line-height: 1.22; white-space: nowrap; }
-  /* a row: name left (wraps when long, never shrinks), value right */
-  .row { display: flex; justify-content: space-between; align-items: baseline; column-gap: 8px; }
+  /* a row: name left (on one line if the number can shrink enough; wraps only if not), value right */
+  .row { display: flex; justify-content: space-between; align-items: baseline; column-gap: 4px; }
   .row .s { flex: 1 1 auto; min-width: min-content; white-space: normal; font-size: clamp(10px, 3.1cqw, 13px); line-height: 1.2; }
   .row .p { flex: 0 0 auto; margin-left: auto; font-size: calc(clamp(11px, 3.6cqw, 15px) * var(--vs)); }
+  /* a number that keeps room for its widest reading: the number and an invisible "555 W" share one grid
+     cell, so the cell is as wide as the wider of the two (right-aligned) */
+  .p.worst { display: grid; justify-items: end; }
+  .p.worst > span:not(.u) { grid-area: 1 / 1; }
+  .p.worst > .ghost { visibility: hidden; }
   /* the prices box: LEFT over its time, beside FIT over BUY (right-aligned) */
   .k-prices .it { display: flex; flex-direction: column; gap: 1px; }
   .k-prices [data-item="countdown"] { grid-column: 1; grid-row: 1; }
@@ -401,8 +412,16 @@ class BattmanHouseCard extends HTMLElement {
       let n = 1;
       while (tooWide(els) && n > min) { n = Math.max(min, step(n, -0.03)); box.style.setProperty(v, String(n)); }
     };
+    // a row's name on more than one line
+    const wraps = (box) => shown(box, ".row .s").some((e) => e.offsetHeight > parseFloat(getComputedStyle(e).lineHeight) * 1.5);
     for (const [, box] of boxes) {
       if (box.hidden) continue;
+      // a row's name stays on one line: its number shrinks first (to HOUSE_ROW_MIN)
+      let rowVs = 1;
+      while (wraps(box) && rowVs > HOUSE_ROW_MIN) {
+        rowVs = Math.max(HOUSE_ROW_MIN, step(rowVs, -0.03));
+        box.style.setProperty("--vs", String(rowVs));
+      }
       const heads = shown(box, ".head");
       shrink(box, "--ls", heads, 0.6);
       shrink(box, "--hs", heads, 0.55);
@@ -435,7 +454,9 @@ class BattmanHouseCard extends HTMLElement {
         && (lim.maxBottom === undefined || box.offsetTop + box.offsetHeight <= lim.maxBottom)
         && (lim.minTop === undefined || box.offsetTop >= lim.minTop)
         && (!capPx || shown(box, ".p").every((p) => px(p) <= capPx));
-      let vs = 1, ls = parseFloat(box.style.getPropertyValue("--ls")) || 1;
+      // start from the size step 2 left it at (a row box may have shrunk its numbers to keep names on one line)
+      let vs = parseFloat(box.style.getPropertyValue("--vs")) || 1;
+      let ls = parseFloat(box.style.getPropertyValue("--ls")) || 1;
       while (vs < HOUSE_GROW_MAX) {
         const next = Math.min(HOUSE_GROW_MAX, step(vs, 0.03));
         box.style.setProperty("--vs", String(next));
@@ -585,8 +606,16 @@ class BattmanHouseCard extends HTMLElement {
     // colour: the value's theme colour (instead of the text colour)
     // a number's unit (kW, kWh, %/h, °C, W) in its own smaller span, so the number keeps the room
     const unit = (t) => String(t).replace(/(\d)\s?(kWh|kW|%\/h|°C|°F|W)(?![A-Za-z])/g, '$1<span class="u">$2</span>');
-    const two = (p, sec, colour = "") =>
-      `${sec ? `<div class="s muted">${esc(sec)}</div>` : ""}<div class="p ${colour ? "" : "text"}"${colour ? ` style="color:var(--battman-${colour})"` : ""}>${unit(p)}</div>`;
+    // worst: the widest text this value can have (e.g. "555 W"); the value keeps room for it
+    const two = (p, sec, colour = "", worst = "") => {
+      const name = sec ? `<div class="s muted">${esc(sec)}</div>` : "";
+      const style = colour ? ` style="color:var(--battman-${colour})"` : "";
+      const cls = `p ${colour ? "" : "text"}${worst ? " worst" : ""}`;
+      const value = worst
+        ? `<span>${unit(p)}</span><span class="ghost" aria-hidden="true">${unit(worst)}</span>`
+        : unit(p);
+      return `${name}<div class="${cls}"${style}>${value}</div>`;
+    };
     // small lines, one per line of text
     const lines = (list) => list.map((t) => `<div class="sl muted">${unit(esc(t))}</div>`).join("");
     // Solar power / Solar today can add a second sensor (a third-party inverter) to the first
@@ -662,7 +691,12 @@ class BattmanHouseCard extends HTMLElement {
       case "pc1":
       case "pc2":
       case "pc3":
-        return two(v === null ? dash : `${houseRound(v, 3)}${st.suffix ? " " + esc(st.suffix) : ""}`, st.label);
+      {
+        const suffix = st.suffix ? " " + esc(st.suffix) : "";
+        // keep room for a reading of HOUSE_DEVICE_DIGITS digits ("555 W")
+        const worst = "5".repeat(HOUSE_DEVICE_DIGITS) + suffix;
+        return two(v === null ? dash : `${houseRound(v, 3)}${suffix}`, st.label, "", worst);
+      }
       case "battery":
         // just the percentage here; the kWh in the battery is on the line under it
         return two(v === null ? dash : `${houseRound(v, 1)}%`, st.label);

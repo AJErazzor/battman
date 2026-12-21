@@ -72,9 +72,11 @@ def test_boxes_in_three_columns_of_one_width() -> None:
 
 def test_labels_beside_their_values() -> None:
     """A heading or a row has its label on the left (the theme's muted text colour) and its value on the right;
-    a long row name wraps instead of running under its value."""
-    assert 'const two = (p, sec, colour = "") =>' in JS
-    assert '`${sec ? `<div class="s muted">${esc(sec)}</div>` : ""}<div class="p ${colour ? "" : "text"}"' in JS
+    a long row name wraps (only if its number can't shrink enough) instead of running under its value."""
+    assert 'const two = (p, sec, colour = "", worst = "") =>' in JS
+    assert 'const name = sec ? `<div class="s muted">${esc(sec)}</div>` : "";' in JS
+    assert 'const cls = `p ${colour ? "" : "text"}${worst ? " worst" : ""}`;' in JS
+    assert 'return `${name}<div class="${cls}"${style}>${value}</div>`;' in JS
     assert ".head { display: flex; justify-content: space-between;" in JS
     assert ".row .s { flex: 1 1 auto; min-width: min-content; white-space: normal;" in JS
 
@@ -89,6 +91,20 @@ def test_text_fits_its_box() -> None:
     assert "const HOUSE_GROW_MAX = 1.25;" in JS and "const HOUSE_OTHER_STEP = 0.85;" in JS
     assert "for (const id of HOUSE_KEY_BOXES) if (!this._boxes[id].hidden) grow(id, this._boxes[id]);" in JS
     assert "new ResizeObserver(() => this._layout())" in JS
+
+
+def test_row_names_stay_on_one_line() -> None:
+    """A row's name (e.g. Study PC) stays on one line: the name / number gap is 4 px and the number shrinks
+    first (to HOUSE_ROW_MIN); the devices keep room for a 3-digit reading ("555 W"), so the box and the
+    top row don't change as a PC goes from 99 W to 124 W."""
+    assert "column-gap: 4px; }" in JS[JS.index(".row { display: flex;"):]
+    assert "const HOUSE_ROW_MIN = 0.8;" in JS and "const HOUSE_DEVICE_DIGITS = 3;" in JS
+    assert "while (wraps(box) && rowVs > HOUSE_ROW_MIN)" in JS
+    assert 'const worst = "5".repeat(HOUSE_DEVICE_DIGITS) + suffix;' in JS
+    assert '<span class="ghost" aria-hidden="true">${unit(worst)}</span>' in JS
+    assert ".p.worst > .ghost { visibility: hidden; }" in JS
+    # growing starts from the size the row fit left (not from 1, which would wrap the name again)
+    assert 'let vs = parseFloat(box.style.getPropertyValue("--vs")) || 1;' in JS
 
 
 def test_bottom_row_keeps_its_height() -> None:
