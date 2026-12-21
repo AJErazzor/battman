@@ -91,6 +91,20 @@ def test_text_fits_its_box() -> None:
     assert "new ResizeObserver(() => this._layout())" in JS
 
 
+def test_row_names_stay_on_one_line() -> None:
+    """A row's name (Malachy PC) stays on one line: the name / number gap is 4 px and the number shrinks
+    first (to HOUSE_ROW_MIN); the devices keep room for a 3-digit reading ("555 W"), so the box and the
+    top row don't change as a PC goes from 99 W to 124 W."""
+    assert "column-gap: 4px; }" in JS[JS.index(".row { display: flex;"):]
+    assert "const HOUSE_ROW_MIN = 0.8;" in JS and "const HOUSE_DEVICE_DIGITS = 3;" in JS
+    assert "while (wraps(box) && rowVs > HOUSE_ROW_MIN)" in JS
+    assert 'const worst = "5".repeat(HOUSE_DEVICE_DIGITS) + suffix;' in JS
+    assert '<span class="ghost" aria-hidden="true">${unit(worst)}</span>' in JS
+    assert ".p.worst > .ghost { visibility: hidden; }" in JS
+    # growing starts from the size the row fit left (not from 1, which would wrap the name again)
+    assert 'let vs = parseFloat(box.style.getPropertyValue("--vs")) || 1;' in JS
+
+
 def test_bottom_row_keeps_its_height() -> None:
     """SOC and GRID keep room for their longest content, so the bottom row doesn't jump when a line comes or
     goes (a full battery, the grid idle). Every box's first line sits at its top and the rest spread down it,
