@@ -24,6 +24,11 @@ const out = {
   clock: L.clk(new RealDate("2026-12-28T10:30:00Z")),
   midnight: L.clk(new RealDate("2026-12-28T13:30:00Z")),
   zoned: L.zoned(RealDate.parse("2026-12-31T13:30:05Z")),
+  // the date a moment falls on, that date's midnight, and the hour a moment falls in, each quarter hour of three days
+  date: L.dateOf(RealDate.parse("2026-12-31T13:30:00Z")),
+  dates: [["2026-12-28", 0, 0], ["2026-12-31", 1, 0], ["2026-10-04", 1, 0], ["2026-04-05", 0, 5]].map((a) => new RealDate(L.dateMs(...a)).toISOString()),
+  hourOf: ["2026-12-28T00:00:00Z", "2026-10-03T00:00:00Z", "2026-04-04T00:00:00Z"].every((from) =>
+    Array.from({ length: 192 }, (_, i) => RealDate.parse(from) + i * 900000 + 1).every((t) => L.hourOf(t) === L.zoned(t).hour)),
   dayStarts: ["2026-12-28T05:00:00Z", "2026-10-04T05:00:00Z", "2026-04-05T05:00:00Z"].map((t) => new RealDate(L.dayStartMs(RealDate.parse(t))).toISOString()),
 };
 config = {};

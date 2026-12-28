@@ -5,11 +5,13 @@
 // card waits for the setting to change and says so if it didn't.
 
 import { BattmanCardBase, FILES, battmanDefine, esc, battmanMap, battmanPicker, missingEntities, missingThemeVars } from "./battman-card-base.js";
+import "./battman-lib.js";   // window.BattmanLib: battery time
 
 // the Battman version this page was served as (HA serves it under /battmanfiles-v<version>/); blank if not
 const VERSION = (import.meta.url.match(/battmanfiles-v([^/]+)\//) || [])[1] || '';
 
 class BattmanSettingsCard extends BattmanCardBase {
+  static batteryTime = true;
   static cardName = "Battman Settings";
   static preview = "settings.webp";
   static css = `
@@ -240,8 +242,17 @@ class BattmanSettingsCard extends BattmanCardBase {
       secEl.querySelectorAll('button[data-fold]').forEach((b) => b.setAttribute('aria-expanded', String(!folded)));
       if (folded) FOLDED.add(secEl.dataset.sec); else FOLDED.delete(secEl.dataset.sec);
     }
-    const UI = { rulesHour: { buy: new Date().getHours(), sell: new Date().getHours() }, rulesTab: { buy: 'single', sell: 'single' },
-                 ppHour: new Date().getHours(), ppTab: 'buy', cascade: { buy: null, sell: null }, laOther: {}, laPick: false };
+    // rules and rates are in battery time (Home Assistant's zone), so "this hour" is too
+    const LIB = window.BattmanLib, hourNow = () => LIB.hourOf(Date.now());
+    // the clock time in a saved "2026-12-28T06:00:00": as written (it's battery time), unless it names its own zone
+    const clockIn = (v) => {
+      const s = String(v), own = /(Z|[+-]\d\d:?\d\d)$/.test(s);
+      if (!own) return /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d/.test(s) ? s.slice(11, 16) : '';
+      const d = new Date(s);
+      return isNaN(d) ? '' : LIB.clk(d);
+    };
+    const UI = { rulesHour: { buy: hourNow(), sell: hourNow() }, rulesTab: { buy: 'single', sell: 'single' },
+                 ppHour: hourNow(), ppTab: 'buy', cascade: { buy: null, sell: null }, laOther: {}, laPick: false };
     let M = null;
 
     // ---------------------------------------------------------------- basics
@@ -358,7 +369,7 @@ class BattmanSettingsCard extends BattmanCardBase {
     // ---------------------------------------------------------------- the sections
     // a thin 24-cell strip of which hours' rules are on (filled), with the current hour marked while the master switch is on
     function hourStrip(side, rules, enabled) {
-      const nowH = new Date().getHours();
+      const nowH = hourNow();
       const short = (i) => (i === 0 ? '12a' : i < 12 ? i + 'a' : i === 12 ? '12p' : (i - 12) + 'p');
       let cells = '', ticks = '';
       for (let i = 0; i < 24; i++) {
@@ -696,7 +707,7 @@ class BattmanSettingsCard extends BattmanCardBase {
     function watchdogSection() {
       const p = attrs('parameters');
       let t = '';
-      if (has(p.watchdogResetOverridesAt)) { const d = new Date(p.watchdogResetOverridesAt); if (!isNaN(d)) t = d.toTimeString().slice(0, 5); }
+      if (has(p.watchdogResetOverridesAt)) t = clockIn(p.watchdogResetOverridesAt);
       return note('Keeps an eye on the engine. If its script stops running or stays disabled, Battman alerts and recovers it.')
         + '<div class="rows">'
         + numParam('watchdogScriptNotRunLimit', 'Script not run limit', "Alert if the script hasn't run within this time", 'min')
@@ -887,9 +898,8 @@ class BattmanSettingsCard extends BattmanCardBase {
       }
       if (t.dataset.time) {
         if (!t.value) return say(t, 'Pick a time', 'bad');
-        const d = new Date(), pad = (x) => ('0' + x).slice(-2);
-        const iso = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + t.value + ':00';
-        return setParam(t, t.dataset.time, iso, () => { const v = new Date(attrs('parameters')[t.dataset.time]); return !isNaN(v) && v.toTimeString().slice(0, 5) === t.value; });
+        const iso = LIB.dateOf(Date.now()) + 'T' + t.value + ':00';
+        return setParam(t, t.dataset.time, iso, () => clockIn(attrs('parameters')[t.dataset.time] || '') === t.value);
       }
       if (t.dataset.pswitch) {
         const key = t.dataset.pswitch, on = t.checked;

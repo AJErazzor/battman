@@ -12,7 +12,7 @@ While **Show help** is on (see [Showing or hiding the guide](../README.md#showin
 | [Chart options](#options) | Which extra lines the chart shows, the hour details, and the debug log. |
 | [Hour details](#readouts) | The values at one hour: the curve, the battery's actual level, and what was happening then. |
 | [Chart](#chart) | The curve you're editing, with the battery's actual levels over it. |
-| [Hour values](#hours) | The curve's 24 values, one box per hour. |
+| [Hour values](#hours) | The curve's 24 values, one box per hour, in Home Assistant's time zone. |
 | [Buttons](#buttons) | Save, presets, copy and paste, files, factory curves, Match Actual, Run Script and Auto-save. |
 | [Currently Editing](#editing) | What you're editing and which months a change affects. |
 

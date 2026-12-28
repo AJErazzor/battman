@@ -75,7 +75,7 @@ export function debugBox($) {
       const box = $("debug-box");
       if (shown) box.style.display = "block";
       const clean = String(message).replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu, "").replace(/^\s+/, "");
-      $("debug-content").innerHTML += `[${new Date().toLocaleTimeString()}] ${clean}<br>`;
+      $("debug-content").innerHTML += `[${new Date().toLocaleTimeString([], { timeZone: window.BattmanLib.zone() })}] ${clean}<br>`;
       box.scrollTop = box.scrollHeight;
     },
     clear() { $("debug-content").innerHTML = ""; },

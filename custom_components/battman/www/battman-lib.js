@@ -40,6 +40,21 @@ L.zonedMs = function (year, month, day, hour, minute) {
 };
 // midnight, battery time, at the start of the day a moment falls in
 L.dayStartMs = function (at) { var p = L.zoned(at); return L.zonedMs(p.year, p.month, p.day, 0, 0); };
+// the hour (0-23) a moment falls in, for sorting a long history by hour: remembered for each quarter hour, as zones
+// only ever change on one
+var hourMemo = {}, hourCount = 0, hourZone = "";
+L.hourOf = function (at) {
+  var z = L.zone(), k = Math.floor(+at / 900000);
+  if (z !== hourZone || hourCount > 20000) { hourMemo = {}; hourCount = 0; hourZone = z; }
+  if (!(k in hourMemo)) { hourMemo[k] = L.zoned(at).hour; hourCount++; }
+  return hourMemo[k];
+};
+// the date a moment falls on, "YYYY-MM-DD", and back: midnight at the start of that date (plus some days)
+L.dateOf = function (at) { var p = L.zoned(at); return p.year + "-" + L.pad(p.month) + "-" + L.pad(p.day); };
+L.dateMs = function (date, plusDays, hour) {
+  var p = String(date).split("-");
+  return L.zonedMs(+p[0], +p[1], +p[2] + (plusDays || 0), hour || 0, 0);
+};
 L.clk = function (d) { var p = L.zoned(d); return L.pad(p.hour) + ":" + L.pad(p.minute); };
 L.hm = function (sec) {
   var m = Math.round(sec / 60), h = Math.floor(m / 60);

@@ -144,6 +144,8 @@ export function inCardPicker(el) {
 //   static css / static html   its page (styles and markup, into the shadow root)
 //   static preview             its picture for HA's card picker (www/previews/)
 //   static gridOptions         its size in a sections view
+//   static batteryTime = true  it works in battery time (battman-lib.js, which it imports): with no time zone set in
+//                              Home Assistant it says so, and doesn't start
 //   run(root)                  starts it once the page is drawn; returns any of
 //                              { resume, pause, themeChanged, hassChanged }
 export class BattmanCardBase extends HTMLElement {
@@ -185,6 +187,7 @@ export class BattmanCardBase extends HTMLElement {
       return;
     }
     this.shadowRoot.innerHTML = `<style>${C.css}</style>${C.html}`;
+    if (C.batteryTime && !(this._hass.config && this._hass.config.time_zone)) return this.problem(window.BattmanLib.NO_ZONE);
     this._run = this.run(this.shadowRoot) || {};
   }
 

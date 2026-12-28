@@ -5,7 +5,8 @@
 
 import { helpRegister } from "./battman-help-layer.js";
 import { BattmanCardBase, AMBER, SIGEN, battmanDefine, battmanMap, battmanPicker, cssVar, loadChartJs, missingEntities, missingThemeVars, inCardPicker } from "./battman-card-base.js";
-import { costData, fromDateStr, midnight, money, num, splitBuyByPrice, toDateStr } from "./battman-cost-data.js";
+import { addDays, costData, dayLabel, fromDateStr, money, num, splitBuyByPrice, startOf, toDateStr, today as dayToday } from "./battman-cost-data.js";
+import "./battman-lib.js";   // window.BattmanLib: battery time
 
 const NEEDS = ["buy_total", "sell_total", "network_fee_total", "parameters"];
 const NEED_ENTITIES = NEEDS.concat(["grid_export_today", "grid_import_today"]);   // the last two: Sigen's, by name
@@ -32,6 +33,7 @@ function roundRectPath(ctx, x, y, w, h, r) {
 }
 
 class BattmanCostChartCard extends BattmanCardBase {
+  static batteryTime = true;
   // the "?" help on the Finances view (battman-help-layer.js)
   connectedCallback() {
     super.connectedCallback();
@@ -163,7 +165,7 @@ class BattmanCostChartCard extends BattmanCardBase {
     // costed at the price then (the price history is 5-minute steps), split by price sign
     async function loadSplit() {
       try {
-        const start = midnight(new Date());
+        const start = startOf(dayToday());
         const res = await card.hass.connection.sendMessagePromise({
           type: "history/history_during_period", start_time: start.toISOString(), end_time: new Date().toISOString(),
           entity_ids: [M.grid_import_today, M.buy_price], minimal_response: true, no_attributes: true, significant_changes_only: false });
@@ -185,23 +187,23 @@ class BattmanCostChartCard extends BattmanCardBase {
       } catch (e) { return null; }
     }
     function daysRange(n) {
-      const end = midnight(new Date());
-      const start = new Date(end); start.setDate(start.getDate() - (n - 1));
+      const end = dayToday();
+      const start = addDays(end, -(n - 1));
       return { start, end, key: "days:" + n };
     }
     function cycleRange(back) {
-      const today = midnight(new Date());
+      const today = dayToday();
       const start = data.cycleStart(today, back);
       let end;
       if (back === 0) end = today;
-      else { end = data.cycleStart(today, 0); end.setDate(end.getDate() - 1); }   // day before the current cycle
+      else end = addDays(data.cycleStart(today, 0), -1);   // day before the current cycle
       return { start, end, key: "cycle:" + back };
     }
     function applyRange(start, end, key) { curStart = start; curEnd = end; curKey = key; syncControls(); }
     function setDaysMode(n) { const r = daysRange(n); applyRange(r.start, r.end, r.key); saveRange({ mode: "days", n }); render(); }
     function setCycleMode(back) { const r = cycleRange(back); applyRange(r.start, r.end, r.key); saveRange({ mode: "cycle", back }); render(); }
     function setCustomRange(from, to) {
-      let s = midnight(from), e = midnight(to);
+      let s = from, e = to;
       if (e < s) { const t = s; s = e; e = t; }
       applyRange(s, e, "custom");
       saveRange({ mode: "custom", from: toDateStr(s), to: toDateStr(e) });
@@ -214,14 +216,14 @@ class BattmanCostChartCard extends BattmanCardBase {
     ];
     function syncControls() {
       root.querySelectorAll(".pill").forEach((b) => b.classList.toggle("active", b.dataset.key === curKey));
-      const from = $("fromDt"), to = $("toDt"), today = toDateStr(midnight(new Date()));
+      const from = $("fromDt"), to = $("toDt"), today = toDateStr(dayToday());
       from.max = today; to.max = today;
       from.value = toDateStr(curStart); to.value = toDateStr(curEnd);
       const t = $("titleEl");
       if (curKey === "cycle:0") t.textContent = "This Bill Cycle";
       else if (curKey === "cycle:1") t.textContent = "Last Bill Cycle";
       else if (curKey && curKey.indexOf("days:") === 0) t.textContent = "Last " + curKey.slice(5) + " Days Activity";
-      else { const f = (d) => d.toLocaleDateString([], { day: "2-digit", month: "short" }); t.textContent = f(curStart) + " – " + f(curEnd); }
+      else t.textContent = dayLabel(curStart) + " – " + dayLabel(curEnd);
     }
     function buildControls() {
       $("pills").innerHTML = PILLS.map((p) => '<button class="pill" data-key="' + p.key + '">' + p.label + "</button>").join("");
@@ -233,7 +235,7 @@ class BattmanCostChartCard extends BattmanCardBase {
     function initRange() {
       const saved = loadRange();
       if (saved && saved.mode === "custom" && saved.from && saved.to) {
-        let s = midnight(fromDateStr(saved.from)), e = midnight(fromDateStr(saved.to));
+        let s = fromDateStr(saved.from), e = fromDateStr(saved.to);
         if (e < s) { const t = s; s = e; e = t; }
         applyRange(s, e, "custom"); return;
       }
@@ -323,11 +325,11 @@ class BattmanCostChartCard extends BattmanCardBase {
       if (!maps) return showMsg("History unavailable");
       hideMsg();
       const days = [], buy = [], sell = [], fee = [];
-      for (const d = new Date(curStart); d <= curEnd; d.setDate(d.getDate() + 1)) {
+      for (let d = curStart; d <= curEnd; d = addDays(d, 1)) {
         const v = data.day(maps, d);
-        days.push(new Date(d)); buy.push(v.buy); sell.push(v.sell); fee.push(v.fee);
+        days.push(d); buy.push(v.buy); sell.push(v.sell); fee.push(v.fee);
       }
-      const labels = days.map((d) => d.toLocaleDateString([], { day: "2-digit", month: "short" }));
+      const labels = days.map(dayLabel);
       // Fee + Buy are one "Cost" segment; the tooltip still breaks them out
       const costArr = days.map((_, i) => -((fee[i] || 0) + (buy[i] || 0)));
       const mk = (label, arr) => ({ label, data: arr, stack: "day", backgroundColor: (ctx) => barColor(ctx.raw), borderWidth: 0,

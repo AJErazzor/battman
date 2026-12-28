@@ -40,7 +40,7 @@ Pick the days the chart shows: the last 5, 10, 14, 20 or 30 days, this bill cycl
 | **5d** to **30d** | That many days, ending today. |
 | **This cycle** | From the start of this bill cycle to today. |
 | **Last cycle** | The whole bill cycle before this one. |
-| **From** and **To** | The days from one date to the other. If **To** is before **From**, the two swap. |
+| **From** and **To** | The days from one date to the other. If **To** is before **From**, the two swap. Days start at midnight in Home Assistant's time zone. |
 
 A bill cycle starts on **Bill day of month** (see [Billing](settings.md#billing) in Settings). Until you pick, a card as narrow as a phone shows 5 days and a wider one 10.
 

@@ -4,12 +4,14 @@
 
 import { helpRegister } from "./battman-help-layer.js";
 import { BattmanCardBase, battmanDefine, battmanMap, battmanPicker, cssVar, loadChartJs, missingEntities, missingThemeVars, inCardPicker } from "./battman-card-base.js";
-import { costData, midnight, money } from "./battman-cost-data.js";
+import { addDays, costData, dayLabel, money, today as dayToday } from "./battman-cost-data.js";
+import "./battman-lib.js";   // window.BattmanLib: battery time
 
 const NEEDS = ["buy_total", "sell_total", "network_fee_total", "parameters"];
 const THEME_VARS = ["--battman-green", "--battman-amber", "--battman-red"];
 
 class BattmanCostCompareCard extends BattmanCardBase {
+  static batteryTime = true;
   // the "?" help on the Finances view (battman-help-layer.js)
   connectedCallback() {
     super.connectedCallback();
@@ -58,17 +60,15 @@ class BattmanCostCompareCard extends BattmanCardBase {
 
     function showMsg(m) { const e = $("msg"); e.style.display = ""; e.textContent = m; $("c").style.display = "none"; }
     function hideMsg() { $("msg").style.display = "none"; $("c").style.display = ""; }
-    const fmtD = (d) => d.toLocaleDateString([], { day: "2-digit", month: "short" });
+    const fmtD = dayLabel;
 
     // cumulative net ($) per day-of-cycle over [start..end]
     function cumulative(maps, start, end) {
       const out = []; let run = 0;
-      const d = new Date(start);
-      while (d <= end) {
+      for (let d = start; d <= end; d = addDays(d, 1)) {
         const v = data.day(maps, d);
         run += v.sell - v.buy - v.fee;
         out.push(Number(run.toFixed(2)));
-        d.setDate(d.getDate() + 1);
       }
       return out;
     }
@@ -90,9 +90,9 @@ class BattmanCostCompareCard extends BattmanCardBase {
       FATAL = missingThemeVars(card, THEME_VARS) || missingEntities(card.hass, M, NEEDS);
       if (FATAL) return showMsg(FATAL);
       if (!Chart) return showMsg("Chart library unavailable: " + chartProblem);
-      const today = midnight(new Date());
+      const today = dayToday();
       const thisStart = data.cycleStart(today, 0), lastStart = data.cycleStart(today, 1);
-      const lastEnd = new Date(thisStart); lastEnd.setDate(lastEnd.getDate() - 1);
+      const lastEnd = addDays(thisStart, -1);
       const maps = await data.days(lastStart, today);
       if (!maps) return showMsg("History unavailable");
       hideMsg();

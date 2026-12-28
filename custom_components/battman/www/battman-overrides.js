@@ -1010,6 +1010,7 @@ const CSS = `
 `;
 
 class BattmanOverrides extends BattmanCardBase {
+  static batteryTime = true;
   static cardName = "Battman Overrides";
   static css = CSS;
   static html = `<div class="stack"><div id="strip"></div><div id="rows" class="stack"></div><div id="timer"></div></div>`;
@@ -1040,7 +1041,6 @@ class BattmanOverrides extends BattmanCardBase {
     let inner = null;
     battmanMap(this.hass, ["parameters", "override_timer", "sell_total", "buy_total", "apply_scene_script", "sigen_available_max_active_power"])
       .then((m) => {
-        lib().zone();   // timers are in battery time: without Home Assistant's time zone, say so on the card
         Object.assign(E, { params: m.parameters, timer: m.override_timer, sellTotal: m.sell_total, buyTotal: m.buy_total, scene: m.apply_scene_script,
           chargeKw: m.sigen_available_max_active_power });
         inner = this.start(root);

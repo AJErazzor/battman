@@ -14,6 +14,7 @@
 // ---------------------------------------------------------------------------------------------
 
 import { helpRegister } from "./battman-help-layer.js";
+import "./battman-lib.js";   // window.BattmanLib: battery time
 import { AMBER, BATTMAN_SENSORS, BattmanCardBase, SIGEN, battmanDefine, battmanMap, battmanPicker, inCardPicker, cssVar, loadChartJs, missingEntities, missingThemeVars } from "./battman-card-base.js";
 import { NOT_SAVED, debugBox, hourLabel, presetMenus, pressFeedback, sameData, savedIn, showNote as noteIn, wireHandlers } from "./battman-curve-editor.js";
 
@@ -697,6 +698,11 @@ const HTML = `<ha-card><div class="page">
 function curvyRun(card, root) {
   const $ = (id) => root.getElementById(id);
   const getHass = () => card.hass;
+  // Curves are in battery time (Home Assistant's time zone), so every hour, day and month here is too
+  const LIB = window.BattmanLib;
+  const batteryNow = () => LIB.zoned(Date.now());
+  // a picked date ("2026-12-28") as this device writes dates
+  const dateText = (date) => new Date(date + 'T00:00:00Z').toLocaleDateString([], { timeZone: 'UTC' });
   // ───────────── Battman: entity map + startup checks (no fallbacks) ─────────────
   let M = null;                 // Battman entity map plus SIGEN, AMBER and BATTMAN_SENSORS (by name)
   let CURVE_GAPS = [];
@@ -788,7 +794,7 @@ function curvyRun(card, root) {
   };
   
   let editMode = 'month';
-  let currentPeriod = months[new Date().getMonth()];
+  let currentPeriod = months[batteryNow().month - 1];
   let currentCurveType = 'sell';
   let chart = null;
   let autoSave = false;
@@ -814,7 +820,7 @@ function curvyRun(card, root) {
       const sums = {}, counts = {};
       for (const s of history[0]) {
         const val = parseFloat(s.state); if (isNaN(val)) continue;
-        const h = new Date(s.last_changed).getHours();
+        const h = LIB.hourOf(Date.parse(s.last_changed));
         sums[h] = (sums[h] || 0) + val; counts[h] = (counts[h] || 0) + 1;
       }
       const avg = {};
@@ -830,12 +836,12 @@ function curvyRun(card, root) {
     const st = hass.states[SOLCAST_TODAY];
     const arr = st?.attributes?.detailedForecast || st?.attributes?.detailedHourly;
     if (!arr) return;
-    const today = new Date().toDateString();
+    const today = LIB.dateOf(Date.now());
     const sums = {}, counts = {};
     for (const p of arr) {
-      if (new Date(p.period_start).toDateString() !== today) continue;
+      if (LIB.dateOf(Date.parse(p.period_start)) !== today) continue;
       const v = (p.pv_estimate ?? p.pv_estimate10); if (v == null) continue;
-      const h = new Date(p.period_start).getHours();
+      const h = LIB.hourOf(Date.parse(p.period_start));
       sums[h] = (sums[h] || 0) + v; counts[h] = (counts[h] || 0) + 1;
     }
     for (let h = 0; h < 24; h++) if (counts[h]) solarFcst[h] = sums[h] / counts[h];
@@ -950,8 +956,7 @@ function curvyRun(card, root) {
   }
   
   async function determineDefaultCurveType() {
-    const now = new Date();
-    const hour = now.getHours();
+    const hour = batteryNow().hour;
     const isHighConsumption = await checkHighConsumption();
     if (hour >= 17 && hour < 22) {
       if (isHighConsumption) { debugLog(`🕐 ${hour}:00 + High Consumption → Sell High`); return 'sell_high'; }
@@ -1124,9 +1129,9 @@ function curvyRun(card, root) {
     try {
       const history = await hass.callApi('GET', `history/period/${startTime.toISOString()}?filter_entity_id=${M.mode}&end_time=${endTime.toISOString()}&minimal_response&no_attributes`);
       if (!history || history.length === 0 || !history[0] || history[0].length === 0) { controlModeData[storageKey] = {}; return; }
-      const states = history[0]; const hourlyModes = {};
+      const states = history[0]; const hourlyModes = {}; const date = LIB.dateOf(startTime);
       for (let hour = 0; hour < 24; hour++) {
-        const hourEnd = new Date(startTime); hourEnd.setHours(hour, 59, 59, 999);
+        const hourEnd = LIB.dateMs(date, 0, hour + 1) - 1;
         for (let i = states.length - 1; i >= 0; i--) {
           if (new Date(states[i].last_changed) <= hourEnd) { hourlyModes[hour] = states[i].state; break; }
         }
@@ -1146,7 +1151,7 @@ function curvyRun(card, root) {
         const prices = {};
         if (history && history.length > 0 && history[0]) {
           history[0].forEach(state => {
-            const t = new Date(state.last_changed); const h = t.getHours(); const v = parseFloat(state.state);
+            const h = LIB.hourOf(Date.parse(state.last_changed)); const v = parseFloat(state.state);
             if (!isNaN(v)) { if (!prices[h]) prices[h] = {sum:0,count:0}; prices[h].sum += v; prices[h].count++; }
           });
         }
@@ -1238,19 +1243,17 @@ function curvyRun(card, root) {
     const hass = getHass();
     const mode = $('actual-mode').value;
     let days = 7, startDate = null, endDate = null;
-    if (mode === 'yesterday') { const y = new Date(); y.setDate(y.getDate()-1); startDate = endDate = `${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,'0')}-${String(y.getDate()).padStart(2,'0')}`; }
+    if (mode === 'yesterday') startDate = endDate = LIB.dateOf(LIB.dateMs(LIB.dateOf(Date.now()), -1));
     else if (mode.startsWith('average')) days = parseInt(mode.replace('average',''));
     let startTime, endTime;
     if (mode === 'daterange' || mode === 'yesterday') {
       if (mode === 'daterange') { startDate = $('actual-date-start').value; endDate = $('actual-date-end').value; if (!startDate || !endDate) return null; }
-      startTime = new Date(startDate + 'T00:00:00');
-      const now = new Date();
-      const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-      endTime = endDate === todayStr ? new Date() : new Date(endDate + 'T23:59:59');
+      startTime = new Date(LIB.dateMs(startDate));
+      endTime = endDate === LIB.dateOf(Date.now()) ? new Date() : new Date(LIB.dateMs(endDate, 1) - 1000);   // to 23:59:59
       if (startDate === endDate) { await fetchControlMode(startTime, endTime, 'actual'); await fetchPricing(startTime, endTime, 'actual'); }
       else { controlModeData.actual = {}; pricingData.actual = { fit: {}, buy: {} }; }
     } else {
-      endTime = new Date(); startTime = new Date(endTime); startTime.setDate(startTime.getDate() - days);
+      endTime = new Date(); const n = batteryNow(); startTime = new Date(LIB.zonedMs(n.year, n.month, n.day - days, n.hour, n.minute));
       controlModeData.actual = {}; pricingData.actual = { fit: {}, buy: {} };
     }
     await fetchSolar(startTime, endTime, 'actual');
@@ -1260,13 +1263,12 @@ function curvyRun(card, root) {
       const states = history[0];
       const isSingleDay = (mode === 'daterange' && startDate === endDate) || days === 1 || mode === 'yesterday';
       if (isSingleDay) {
-        const hourlyData = Array(24).fill(null);
+        const hourlyData = Array(24).fill(null); const date = LIB.dateOf(startTime);
         for (let h = 0; h < 24; h++) {
-          const hStart = new Date(startTime); hStart.setHours(h, 0, 0, 0);
-          const hEnd   = new Date(startTime); hEnd.setHours(h, 59, 59, 999);
+          const hStart = LIB.dateMs(date, 0, h), hEnd = LIB.dateMs(date, 0, h + 1) - 1;
           let best = null;
           states.forEach(s => {
-            const t = new Date(s.last_changed);
+            const t = Date.parse(s.last_changed);
             if (t >= hStart && t <= hEnd) best = s; // last reading in this hour wins
           });
           if (best) { const v = parseFloat(best.state); if (!isNaN(v)) hourlyData[h] = v; }
@@ -1274,7 +1276,7 @@ function curvyRun(card, root) {
         return hourlyData;
       } else {
         const acc = Array(24).fill(0).map(() => ({sum:0,count:0}));
-        states.forEach(s => { const v = parseFloat(s.state); if (isNaN(v)) return; const h = new Date(s.last_changed).getHours(); acc[h].sum += v; acc[h].count++; });
+        states.forEach(s => { const v = parseFloat(s.state); if (isNaN(v)) return; const h = LIB.hourOf(Date.parse(s.last_changed)); acc[h].sum += v; acc[h].count++; });
         return acc.map(h => h.count > 0 ? h.sum / h.count : null);
       }
     } catch (error) { debugLog(`❌ ${error.message}`); return null; }
@@ -1282,16 +1284,16 @@ function curvyRun(card, root) {
   
   async function fetchTodaySOC() {
     const hass = getHass();
-    const today = new Date(); const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 0, 0, 0); const now = new Date();
+    const now = new Date(), startOfDay = new Date(LIB.dayStartMs(now)), date = LIB.dateOf(now);
     await fetchControlMode(startOfDay, now, 'today'); await fetchPricing(startOfDay, now, 'today'); await fetchSolar(startOfDay, now, 'today'); loadSolarForecastHourly();
     try {
       const history = await hass.callApi('GET', `history/period/${startOfDay.toISOString()}?filter_entity_id=${M.battery_soc}&end_time=${now.toISOString()}&minimal_response&no_attributes`);
       if (!history || !history.length || !history[0] || !history[0].length) return null;
-      const states = history[0]; const hourlyData = Array(24).fill(null); const currentHour = now.getHours();
+      const states = history[0]; const hourlyData = Array(24).fill(null); const currentHour = LIB.zoned(now).hour;
       for (let h = 0; h <= currentHour; h++) {
-        const hm = new Date(startOfDay); hm.setHours(h, 0, 0, 0);
+        const hm = LIB.dateMs(date, 0, h);
         let best = null, bestDiff = Infinity;
-        states.forEach(s => { const d = Math.abs(new Date(s.last_changed) - hm); if (d < 30*60*1000 && d < bestDiff) { bestDiff = d; best = s; } });
+        states.forEach(s => { const d = Math.abs(Date.parse(s.last_changed) - hm); if (d < 30*60*1000 && d < bestDiff) { bestDiff = d; best = s; } });
         if (best) { const v = parseFloat(best.state); if (!isNaN(v)) hourlyData[h] = v; }
       }
       return hourlyData;
@@ -1306,7 +1308,7 @@ function curvyRun(card, root) {
     modeSelect.disabled = !showActual;
     if (showActual) {
       debugLog('🔄 Loading today SOC...');
-      const _d = new Date(); const today = `${_d.getFullYear()}-${String(_d.getMonth()+1).padStart(2,'0')}-${String(_d.getDate()).padStart(2,'0')}`;
+      const today = LIB.dateOf(Date.now());
       if (!ds.value) ds.value = today; if (!de.value) de.value = today;
       await updateActualSOC();
     } else {
@@ -1326,7 +1328,7 @@ function curvyRun(card, root) {
         chart.data.datasets = chart.data.datasets.filter(ds => !ds.label.startsWith("Today's SOC"));
         chart.data.datasets.push({ label: "Today's SOC", data: socData, borderColor: gc('--battman-teal'), backgroundColor: 'rgba(6, 182, 212, 0.1)', tension: 0.3, pointRadius: 3, borderWidth: 2, borderDash: [5,5], order: 1, spanGaps: false });
         chart.update();
-        updateHourDetailsPanel(new Date().getHours(), chart.data.datasets);
+        updateHourDetailsPanel(batteryNow().hour, chart.data.datasets);
       }
     } else {
 
@@ -1343,7 +1345,7 @@ function curvyRun(card, root) {
     if (mode === 'daterange') {
       drc.style.display = 'inline-flex'; drc.style.gap = '8px'; drc.style.alignItems = 'center';
       ds.disabled = false; de.disabled = false;
-      const _d = new Date(); const today = `${_d.getFullYear()}-${String(_d.getMonth()+1).padStart(2,'0')}-${String(_d.getDate()).padStart(2,'0')}`;
+      const today = LIB.dateOf(Date.now());
       if (!ds.value) ds.value = today; if (!de.value) de.value = today;
     } else { drc.style.display = 'none'; ds.disabled = true; de.disabled = true; }
     const socData = await fetchActualSOC();
@@ -1351,12 +1353,12 @@ function curvyRun(card, root) {
       chart.data.datasets = chart.data.datasets.filter(d => d.label === 'Threshold' || d.label.startsWith("Today's SOC") || d.label === '🤖 AI Recommended' || d.label === '🌤 Today Rec' || d.label === '⚡ Min Load SOC');
       const dayMap = { yesterday:'Yesterday', average1:'1-day avg', average2:'2-day avg', average3:'3-day avg', average4:'4-day avg', average5:'5-day avg', average6:'6-day avg', average7:'7-day avg', average14:'14-day avg', average30:'30-day avg' };
       let label;
-      if (mode === 'daterange') { label = `Actual SOC (${new Date(ds.value).toLocaleDateString()} - ${new Date(de.value).toLocaleDateString()})`; }
+      if (mode === 'daterange') { label = `Actual SOC (${dateText(ds.value)} - ${dateText(de.value)})`; }
       else { label = `Actual SOC (${dayMap[mode]})`; }
       chart.data.datasets.push({ label, data: socData, borderColor: gc('--battman-red'), backgroundColor: 'rgba(239, 68, 68, 0.1)', tension: 0.3, pointRadius: 2, borderWidth: 2, borderDash: [5,5], order: 1, spanGaps: true });
       chart.update();
       $('copy-actual-btn').disabled = false;
-      updateHourDetailsPanel(new Date().getHours(), chart.data.datasets);
+      updateHourDetailsPanel(batteryNow().hour, chart.data.datasets);
     }
   }
   
@@ -1373,7 +1375,7 @@ function curvyRun(card, root) {
     controls.querySelectorAll('.value-input').forEach(inp => {
       const hour = parseInt(inp.dataset.hour);
       inp.addEventListener('mouseenter', () => { highlightChartPoint(hour); updateHourDetailsPanel(hour, chart.data.datasets); });
-      inp.addEventListener('mouseleave', () => { unhighlightChartPoint(); updateHourDetailsPanel(new Date().getHours(), chart.data.datasets); });
+      inp.addEventListener('mouseleave', () => { unhighlightChartPoint(); updateHourDetailsPanel(batteryNow().hour, chart.data.datasets); });
     });
   }
 
@@ -1478,9 +1480,9 @@ function curvyRun(card, root) {
         const src = { sell: [...data[fm].sell], sell_high: [...data[fm].sell_high], buy: [...data[fm].buy], buy_high: [...data[fm].buy_high] };
         seasonMonths[season].forEach(month => { data[month].sell = [...src.sell]; data[month].sell_high = [...src.sell_high]; data[month].buy = [...src.buy]; data[month].buy_high = [...src.buy_high]; });
       });
-      const mk = months[new Date().getMonth()];
+      const mk = months[batteryNow().month - 1];
       for (const [season, list] of Object.entries(seasonMonths)) { if (list.includes(mk)) { currentPeriod = season; break; } }
-    } else if (mode === 'month') { currentPeriod = months[new Date().getMonth()]; }
+    } else if (mode === 'month') { currentPeriod = months[batteryNow().month - 1]; }
     editMode = mode;
     root.querySelectorAll('.mode-btn').forEach(btn => btn.classList.remove('active'));
     btn.classList.add('active');
@@ -1685,7 +1687,7 @@ function curvyRun(card, root) {
     toggleActualSOC();
 
     // Show current hour in details panel by default
-    updateHourDetailsPanel(new Date().getHours(), chart.data.datasets);
+    updateHourDetailsPanel(batteryNow().hour, chart.data.datasets);
     fetchSolarForecast();
 
     pressFeedback(root);
@@ -1703,9 +1705,9 @@ function curvyRun(card, root) {
       if (!state) return;
       let totalKwh = null;
       if (state.attributes?.detailedForecast) {
-        const today = new Date().toDateString();
+        const today = LIB.dateOf(Date.now());
         totalKwh = state.attributes.detailedForecast
-          .filter(p => new Date(p.period_start).toDateString() === today)
+          .filter(p => LIB.dateOf(Date.parse(p.period_start)) === today)
           .reduce((sum, p) => sum + (p.pv_estimate10 || 0) * 0.5, 0);
       } else if (state.attributes?.energy_production_today !== undefined) {
         totalKwh = state.attributes.energy_production_today;
@@ -1775,6 +1777,7 @@ function curvyRun(card, root) {
 }
 
 class BattmanCurvyCard extends BattmanCardBase {
+  static batteryTime = true;
   static cardName = "Battman Curvy";
   static preview = "curvy.webp";
   static css = CSS;

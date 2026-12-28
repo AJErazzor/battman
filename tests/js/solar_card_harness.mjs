@@ -3,11 +3,14 @@ import fs from 'fs'; import path from 'path'; import os from 'os';
 export async function load(cardPath) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'solar-'));
   fs.copyFileSync(cardPath, path.join(dir, 'card.mjs'));
+  fs.copyFileSync(path.join(path.dirname(cardPath), 'battman-lib.js'), path.join(dir, 'battman-lib.js'));   // its clock
   fs.writeFileSync(path.join(dir, 'battman-card-base.js'), `
 export class BattmanCardBase { attachShadow(){ this.shadowRoot = globalThis.__root; return this.shadowRoot; }
   set hass(h){ this._hass = h; if (!this._run) this._run = this.run(this.shadowRoot) || {}; }
   get hass(){ return this._hass; } dispatchEvent(){} }
 export const battmanDefine = (n, k) => { globalThis.__K = k; }; export const battmanPicker = () => {}; export const esc = (s) => String(s); export const inCardPicker = () => {};`);
+  globalThis.window = globalThis;
+  globalThis.document = { querySelector: () => ({ hass: { config: { time_zone: 'Australia/Adelaide' } } }) };
   globalThis.HTMLElement = class {}; globalThis.CustomEvent = class {};
   globalThis.localStorage = { getItem() { return null; }, setItem() {} };
   globalThis.getComputedStyle = () => ({ getPropertyValue: () => '' });
