@@ -102,8 +102,9 @@ export function netState(a, states, E) {
     if (!v || typeof v !== "string" || v.indexOf("|") < 0) return null;
     const p = v.split("|"), t = new Date(p[0].trim().replace(/\.\d+/, ""));
     if (isNaN(t.getTime())) return null;
-    const n = new Date();
-    if (t.getFullYear() !== n.getFullYear() || t.getMonth() !== n.getMonth() || t.getDate() !== n.getDate()) return null;
+    // met today, by the battery's day (battman-lib.js: battery time)
+    const L = window.BattmanLib;
+    if (L.dayStartMs(t) !== L.dayStartMs(Date.now())) return null;
     return { t, v: parseFloat(p[1]) || 0 };
   };
   const mode = ts !== 0 ? "sell" : (tb !== 0 ? "buy" : "");
@@ -176,7 +177,7 @@ export function stripHtml(a, states, E) {
     } else if (NS.mode) {
       netRight = `<div style="display:flex;align-items:center;gap:12px;flex:none"><span style="${t2}">${money(NS.rem)}${word}</span>${big(NS.mode === "sell" ? "SELL TARGET" : "BUY BUDGET", money(NS.target))}</div>`;
     } else {
-      const at = NS.metAt ? " " + pad2(NS.metAt.getHours()) + ":" + pad2(NS.metAt.getMinutes()) : "";
+      const at = NS.metAt ? " " + window.BattmanLib.clk(NS.metAt) : "";
       netRight = `<div style="display:flex;align-items:center;gap:12px;flex:none"><span style="${t1}">${NS.met === "sell" ? "TARGET MET" : "BUDGET REACHED"}${at}</span>${big("NET TODAY", money(NS.net))}</div>`;
     }
   }
