@@ -26,6 +26,7 @@ import { centsText, logValuesAt, modeLengthText, nearestLogLine, percentText } f
 import { describe, group, money, split } from "./battman-forecast-core.js";
 import { AMBER, BATTMAN_SENSORS, BattmanCardBase, FILES, SIGEN, battmanDefine, battmanMap, battmanPicker, cssVar, esc, inCardPicker, loadChartJs, missingEntities, missingThemeVars } from "./battman-card-base.js";
 import { helpRegister } from "./battman-help-layer.js";
+import "./battman-lib.js";   // window.BattmanLib: battery time
 
 const LOG_EVENT = "battman_engine_log";
 
@@ -399,19 +400,25 @@ function battmanLogRun(card, root) {
   let FATAL = null;   // set when the card can't run; shown instead of everything else
 
   function pad(n) { return n.toString().padStart(2, '0'); }
+  // Times here are battery time (Home Assistant's zone): what's shown, what From / To take, and the range the engine
+  // log is asked for (its own lines are in that zone too).
+  const LIB = window.BattmanLib;
+  const FIVE_MIN = 300000;
   function fmtDt(d) {
-    return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + ' ' +
-           pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    const p = LIB.zoned(d);
+    return LIB.dateOf(d) + ' ' + pad(p.hour) + ':' + pad(p.minute) + ':' + pad(p.second);
   }
   function toInputVal(d) {
     // Round to nearest 5 min (matches picker step="300") and drop seconds.
-    const r = new Date(d.getTime());
-    r.setSeconds(0, 0);
-    r.setMinutes(Math.round(r.getMinutes() / 5) * 5);
-    return r.getFullYear() + '-' + pad(r.getMonth()+1) + '-' + pad(r.getDate()) + 'T' +
-           pad(r.getHours()) + ':' + pad(r.getMinutes());
+    const r = Math.round(Math.floor(d.getTime() / 60000) * 60000 / FIVE_MIN) * FIVE_MIN;
+    return LIB.dateOf(r) + 'T' + LIB.clk(r);
   }
-  function hhmm(d) { return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  // the other way: what a picker holds ("2026-12-28T20:35"), as a moment, to the nearest 5 min
+  function fromInputVal(v) {
+    const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)/.exec(v);
+    return m ? new Date(LIB.zonedMs(+m[1], +m[2], +m[3], +m[4], Math.round(+m[5] / 5) * 5)) : null;
+  }
+  function hhmm(d) { return LIB.clk(d); }
 
   // ----------------------------------------------------------------- theme
   const gc = (name) => cssVar(card, name);
@@ -677,7 +684,7 @@ function battmanLogRun(card, root) {
   }
 
   function fmtStamp(d) {
-    return d.toLocaleString([], { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
+    return d.toLocaleString([], { timeZone: LIB.zone(), weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false });
   }
   function setActiveChip(chip) {
     chipsEl.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
@@ -738,9 +745,8 @@ function battmanLogRun(card, root) {
     inp.addEventListener('change', () => {
       if (!inp.value) return;
       // iOS shows every minute regardless of step, so snap to nearest 5 min here.
-      const picked = new Date(inp.value);
-      picked.setSeconds(0, 0);
-      picked.setMinutes(Math.round(picked.getMinutes() / 5) * 5);
+      const picked = fromInputVal(inp.value);
+      if (!picked) return;
       presetMins = null; toMax = false;
       if (isFrom) applyRange(picked, curEnd || new Date(), null);
       else applyRange(curStart || new Date(Date.now() - 15 * 60000), picked, null);
@@ -1488,6 +1494,7 @@ function battmanLogRun(card, root) {
 }
 
 class BattmanLogCard extends BattmanCardBase {
+  static batteryTime = true;
   static cardName = "Battman Log";
   static preview = "log.webp";
   static gridOptions = { columns: "full", rows: "auto" };

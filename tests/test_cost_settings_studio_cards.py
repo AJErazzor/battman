@@ -72,22 +72,24 @@ def _node_module(code: str):
 def test_cost_data_bill_cycle_and_today() -> None:
     url = (WWW / "battman-cost-data.js").as_uri()
     out = _node_module(f"""
-import {{ costData, toDateStr }} from "{url}";
+globalThis.window = globalThis;
+globalThis.document = {{ querySelector: () => ({{ hass: {{ config: {{ time_zone: "Australia/Adelaide" }} }} }}) }};
+await import("{(WWW / "battman-lib.js").as_uri()}");
+const {{ costData, fromDateStr, toDateStr, today }} = await import("{url}");
 const states = {{
   "sensor.p": {{ attributes: {{ billDayOfMonth: 2, dailyNetworkCharge: 1.25 }} }},
   "sensor.b": {{ attributes: {{ day: 3.5 }} }}, "sensor.s": {{ attributes: {{ day: 1 }} }},
 }};
 const d = costData(() => ({{ states }}), {{ buy: "sensor.b", sell: "sensor.s", fee: "sensor.f", param: "sensor.p" }});
-const today = new Date(); today.setHours(0, 0, 0, 0);
-const old = new Date(2026, 0, 10);
+const old = fromDateStr("2026-01-10");
 const maps = {{ buyM: {{ "2026-01-10": 2 }}, sellM: {{ "2026-01-10": 4 }}, feeM: {{}}, present: {{}} }};
 process.stdout.write(JSON.stringify({{
   billDay: d.billDay(),
-  thisCycle: toDateStr(d.cycleStart(new Date(2026, 9, 23), 0)),
-  lastCycle: toDateStr(d.cycleStart(new Date(2026, 9, 23), 1)),
-  beforeBillDay: toDateStr(d.cycleStart(new Date(2026, 9, 1), 0)),
+  thisCycle: toDateStr(d.cycleStart(fromDateStr("2026-10-23"), 0)),
+  lastCycle: toDateStr(d.cycleStart(fromDateStr("2026-10-23"), 1)),
+  beforeBillDay: toDateStr(d.cycleStart(fromDateStr("2026-10-01"), 0)),
   oldDay: d.day(maps, old),
-  today: d.day(maps, today),
+  today: d.day(maps, today()),
 }}));
 """)
     assert out["billDay"] == 2

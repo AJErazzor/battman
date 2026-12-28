@@ -660,9 +660,8 @@ class BattmanHouseCard extends HTMLElement {
         const at = new Date(up ? e.attributes.next_setting : e.attributes.next_rising);
         if (Number.isNaN(at.getTime())) return null;
         const cfg = this._hass.config || {}, lang = (this._hass.locale && this._hass.locale.language) || undefined;
-        let time;
-        try { time = at.toLocaleTimeString(lang, { hour: "numeric", minute: "2-digit", timeZone: cfg.time_zone }); }
-        catch (err) { time = at.toLocaleTimeString(lang, { hour: "numeric", minute: "2-digit" }); }
+        if (!cfg.time_zone) return null;                    // never the device's zone instead
+        const time = at.toLocaleTimeString(lang, { hour: "numeric", minute: "2-digit", timeZone: cfg.time_zone });
         return lines([`${up ? "Sunset" : "Sunrise"} ${time}`]);
       }
       case "temperature":

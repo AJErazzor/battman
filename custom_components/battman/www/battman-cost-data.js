@@ -25,10 +25,17 @@ export function splitBuyByPrice(imp, pr) {
   return out;
 }
 
-export function midnight(d) { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
-const pad2 = (n) => String(n).padStart(2, "0");
-export const toDateStr = (d) => d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
-export function fromDateStr(s) { const p = s.split("-").map(Number); return new Date(p[0], p[1] - 1, p[2]); }
+// A day here is a calendar date: a Date at 00:00 UTC, used only for its date, so adding days never meets daylight saving.
+// Only dayOf and startOf touch real time, and they use battery time (Home Assistant's zone, whose midnights the
+// statistics are split at), not the zone of this phone or computer.
+const DAY_MS = 86400000;
+export const toDateStr = (d) => d.toISOString().slice(0, 10);
+export const fromDateStr = (s) => new Date(s + "T00:00:00Z");
+export const addDays = (d, n) => new Date(d.getTime() + n * DAY_MS);
+export const dayLabel = (d) => d.toLocaleDateString([], { timeZone: "UTC", day: "2-digit", month: "short" });
+export const dayOf = (at) => fromDateStr(window.BattmanLib.dateOf(at));             // the day a moment falls in
+export const startOf = (d) => new Date(window.BattmanLib.dateMs(toDateStr(d)));     // the moment that day begins
+export const today = () => dayOf(Date.now());
 
 // hass: the card's hass (read when needed); e: { buy, sell, fee, param } entity IDs
 export function costData(getHass, e) {
@@ -41,14 +48,12 @@ export function costData(getHass, e) {
   // start date of the cycle `back` cycles before the one containing `ref` (back=0 -> current)
   function cycleStart(ref, back) {
     const bd = billDay();
-    const y = ref.getFullYear();
-    let m = ref.getMonth();
-    if (ref.getDate() < bd) m -= 1;   // before this month's bill day -> cycle began last month
+    const y = ref.getUTCFullYear();
+    let m = ref.getUTCMonth();
+    if (ref.getUTCDate() < bd) m -= 1;   // before this month's bill day -> cycle began last month
     m -= back;
-    const d = new Date(y, m, 1);      // JS normalises month over/underflow
-    const dim = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
-    d.setDate(Math.min(bd, dim));     // clamp (e.g. bill day 31 in a short month)
-    return midnight(d);
+    const dim = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();   // the month's length (JS normalises month over/underflow)
+    return new Date(Date.UTC(y, m, Math.min(bd, dim)));         // clamp (e.g. bill day 31 in a short month)
   }
   const flatFee = () => num(getHass().states[e.param] && getHass().states[e.param].attributes.dailyNetworkCharge);
 
@@ -66,7 +71,7 @@ export function costData(getHass, e) {
   }
   function changeByDay(rows) {
     const m = {};
-    (rows || []).forEach((r) => { m[toDateStr(midnight(new Date(r.start)))] = Number(r.change) || 0; });
+    (rows || []).forEach((r) => { m[toDateStr(dayOf(new Date(r.start)))] = Number(r.change) || 0; });
     return m;
   }
   // per-day network fee from the odometer's daily `change`. `present` marks which days the sensor
@@ -76,7 +81,7 @@ export function costData(getHass, e) {
   function feeByDay(rows) {
     const feeM = {}, present = {}; let first = true;
     (rows || []).forEach((r) => {
-      const k = toDateStr(midnight(new Date(r.start)));
+      const k = toDateStr(dayOf(new Date(r.start)));
       const c = Number(r.change) || 0;
       if (first) { first = false; if (c === 0) return; }
       feeM[k] = c; present[k] = true;
@@ -87,7 +92,7 @@ export function costData(getHass, e) {
   // trading, so a negative day is a reset, found by sign alone (also on the first day in view).
   function negDays(rows) {
     const out = {};
-    (rows || []).forEach((r) => { if ((Number(r.change) || 0) < -0.01) out[toDateStr(midnight(new Date(r.start)))] = true; });
+    (rows || []).forEach((r) => { if ((Number(r.change) || 0) < -0.01) out[toDateStr(dayOf(new Date(r.start)))] = true; });
     return out;
   }
   // A "bank it" zeroes buy, sell AND fee together. The fee total only accrues, so any negative fee
@@ -102,8 +107,7 @@ export function costData(getHass, e) {
   // a reset day's true values from hourly change, without the reset hour: the largest change
   // either way (a drop when the total was positive, a jump up when buy had run negative)
   async function reconstructDay(dayStart) {
-    const s = midnight(dayStart), en = new Date(midnight(dayStart)); en.setDate(en.getDate() + 1);
-    const res = await fetchStats(s, en, "hour");
+    const res = await fetchStats(startOf(dayStart), startOf(addDays(dayStart, 1)), "hour");
     const rec = (ent) => {
       const hrs = ((res && res[ent]) || []).map((r) => Number(r.change) || 0);
       if (!hrs.length) return 0;
@@ -116,8 +120,7 @@ export function costData(getHass, e) {
 
   // per-day maps for [start, end] (whole days), bank days rebuilt. null if statistics can't be read.
   async function days(start, end) {
-    const qEnd = new Date(midnight(end)); qEnd.setDate(qEnd.getDate() + 1);   // exclusive: include the last day
-    const res = await fetchStats(midnight(start), qEnd);
+    const res = await fetchStats(startOf(start), startOf(addDays(end, 1)));   // the end is exclusive: include the last day
     if (!res) return null;
     const buyM = changeByDay(res[e.buy]), sellM = changeByDay(res[e.sell]);
     const { feeM, present } = feeByDay(res[e.fee]);
@@ -133,10 +136,10 @@ export function costData(getHass, e) {
   // buy / sell are the totals' live `day`; older days use the odometer where it recorded, else
   // the flat current fee (days before the sensor existed)
   function day(maps, d) {
-    const h = getHass(), k = toDateStr(d), today = k === toDateStr(midnight(new Date()));
+    const h = getHass(), k = toDateStr(d), isToday = k === toDateStr(today());
     let buy = maps.buyM[k] || 0, sell = maps.sellM[k] || 0;
-    const fee = today ? flatFee() : (maps.present[k] ? (maps.feeM[k] || 0) : flatFee());
-    if (today) {
+    const fee = isToday ? flatFee() : (maps.present[k] ? (maps.feeM[k] || 0) : flatFee());
+    if (isToday) {
       const bd = Number(h.states[e.buy] && h.states[e.buy].attributes.day);
       const sd = Number(h.states[e.sell] && h.states[e.sell].attributes.day);
       if (isFinite(bd)) buy = bd;

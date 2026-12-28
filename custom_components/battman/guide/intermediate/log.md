@@ -40,7 +40,7 @@ Sets the time window for the whole view: a quick range from **5m** to **24h**, o
 |---|---|
 | **5m** … **24h** | In **History**, that long back from now. In **Forecast**, that long ahead of now. In **Both**, that long on each side of now, so **4h** shows 8 hours. The view opens on **4h**. |
 | ‹ and › | Move the window back or forward by its own length, shown between them ("4h window"). |
-| **From** / **To**, **Set** | **Set** opens a date and time picker. Times go to the nearest 5 minutes. |
+| **From** / **To**, **Set** | **Set** opens a date and time picker. Times go to the nearest 5 minutes, and like every time on this view they're in Home Assistant's time zone. |
 
 A quick range moves on to now each time the engine logs a run. A window you set with **From**, **To**, or by paging back stays where it is. Picking a range also clears a tap on the [Mode](#mode) timeline.
 

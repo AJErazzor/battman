@@ -6,6 +6,7 @@
 // Solcast: sensor attributes estimate / estimate10, or estimate_<site> / estimate10_<site> per inverter.
 
 import { BattmanCardBase, battmanDefine, battmanPicker, esc, inCardPicker } from "./battman-card-base.js";
+import "./battman-lib.js";   // window.BattmanLib: battery time
 
 const SAVE_KEY = "battman.solarCard";
 const VIEWS = ["now", "forecast", "toggle", "both"];
@@ -28,6 +29,7 @@ const FALLBACK = { "--battman-orange": "#f97316", "--battman-yellow": "#eab308",
 const CONFIG_KEYS = ["type", "grid_options", "view_layout", "visibility", ...Object.keys(DEFAULTS), "symo", "sig"];
 
 class BattmanSolarCard extends BattmanCardBase {
+  static batteryTime = true;
   static cardName = "Battman Solar card";
   static gridOptions = { columns: "full", rows: "auto" };
 
@@ -186,7 +188,7 @@ class BattmanSolarCard extends BattmanCardBase {
     }
 
     // ---- today's power, from midnight: one series per inverter (kW), 5-minute steps ----
-    const DAY0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+    const DAY0 = () => window.BattmanLib.dayStartMs(Date.now());   // the battery's midnight
     async function loadHist() {
       const c = card._config; if (c.sparkline === "off" || histBusy || !card.hass) return;
       const ids = rowsOf(c).map((r) => r.power); if (!ids.length) return;

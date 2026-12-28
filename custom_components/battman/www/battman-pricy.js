@@ -1429,6 +1429,7 @@ function pricyRun(card, root) {
 }
 
 class BattmanPricyCard extends BattmanCardBase {
+  static batteryTime = true;
   static cardName = "Battman Pricy";
   static preview = "pricy.webp";
   static css = CSS;
@@ -1452,7 +1453,6 @@ class BattmanPricyCard extends BattmanCardBase {
   }
 
   run(root) {
-    try { window.BattmanLib.zone(); } catch (e) { return this.problem(e.message); }   // no time zone: say so, never use the device's
     return pricyRun(this, root);
   }
 }

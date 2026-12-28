@@ -7,9 +7,11 @@
 
 import { BattmanCardBase, FILES, battmanDefine, battmanPicker, inCardPicker, missingThemeVars } from "./battman-card-base.js";
 import { helpRegister } from "./battman-help-layer.js";
+import "./battman-lib.js";   // window.BattmanLib: battery time
 import { OVERRIDES, rowHtml } from "./battman-overrides-core.js";
 
 class BattmanThemeStudioCard extends BattmanCardBase {
+  static batteryTime = true;
   // the "?" help on this view (battman-help-layer.js): the theme picker with its buttons, then each panel in turn
   connectedCallback() {
     super.connectedCallback();
@@ -984,9 +986,9 @@ textarea#yaml{
     function renderHero(){
       var card=$("heroCard"); if(!card)return;
       var now=new Date();
-      var block=Math.floor((now.getHours()*60+now.getMinutes())/5)*5; // current 5-min block (mins since midnight)
+      var bt=window.BattmanLib.zoned(now), block=Math.floor((bt.hour*60+bt.minute)/5)*5; // current 5-min block (battery time, mins since midnight)
       var hh=pad(Math.floor(block/60)%24), mm=pad(block%60);
-      var left=300-((now.getMinutes()%5)*60+now.getSeconds());
+      var left=300-((bt.minute%5)*60+bt.second);
       var cd=Math.floor(left/60)+":"+pad(left%60);
       function sec(cls,lab,nowP,hueFn,fc,withCd){
         var hue=hueFn(nowP);
@@ -1007,7 +1009,7 @@ textarea#yaml{
     // live countdown in the SELL header
     setInterval(function(){
       var el=$("pvCd");if(!el)return;
-      var now=new Date();var s=(now.getMinutes()%5)*60+now.getSeconds();var left=300-s;
+      var left=300-Math.floor(Date.now()/1000)%300;
       el.textContent=Math.floor(left/60)+":"+pad(left%60);
     },1000);
 
@@ -1332,7 +1334,7 @@ textarea#yaml{
         var js=c.custom_fields.content.trim().replace(/^\[\[\[/,"").replace(/\]\]\]$/,"")
           .replace(/^const _gone = .*\n^if \(_gone\.length\) return .*\n/m,"").replace("const SC = null;","const SC = window.__CHILL_SC;");
         window.__CHILL_SC=CHILL_DEMO;
-        var html=new Function("states","entity","hass","variables","user",js)({},{},{states:{}},{},{});
+        var html=new Function("states","entity","hass","variables","user",js)({},{},{states:{},config:hass.config},{},{});   // (config: the card shows battery time)
         box.innerHTML='<div style="padding-bottom:4px">'+svgIcons(html)+'</div>';
       }).catch(function(e){fail("State card preview failed: "+(e&&e.message||e));});
     }
