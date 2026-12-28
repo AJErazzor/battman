@@ -15,6 +15,7 @@
 // ---------------------------------------------------------------------------------------------
 
 import { helpRegister } from "./battman-help-layer.js";
+import "./battman-lib.js";   // window.BattmanLib: battery time
 import { AMBER, BATTMAN_SENSORS, BattmanCardBase, battmanDefine, battmanMap, battmanPicker, inCardPicker, cssVar, loadChartJs, missingEntities, missingThemeVars } from "./battman-card-base.js";
 import { NOT_SAVED, debugBox, hourLabel, presetMenus, pressFeedback, savedIn, showNote as noteIn, wireHandlers } from "./battman-curve-editor.js";
 
@@ -520,6 +521,9 @@ const HTML = `<ha-card><div class="page">
 function pricyRun(card, root) {
   const $ = (id) => root.getElementById(id);
   const getHass = () => card.hass;
+  // Curves are in battery time (Home Assistant's time zone), so "this hour" and "this month" are too
+  const LIB = window.BattmanLib;
+  const batteryNow = () => LIB.zoned(Date.now());
   // ── Constants ─────────────────────────────────────────────────────────────
   const MONTHS      = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
   const MONTH_NAMES = ['January','February','March','April','May','June','July','August','September','October','November','December'];
@@ -562,7 +566,7 @@ function pricyRun(card, root) {
 
   // ── State ─────────────────────────────────────────────────────────────────
   let editMode         = 'month';
-  let currentPeriod    = MONTHS[new Date().getMonth()];
+  let currentPeriod    = MONTHS[batteryNow().month - 1];
   let currentType      = 'sell';
   let clipboard        = null;
   let chart            = null;
@@ -710,7 +714,7 @@ function pricyRun(card, root) {
   }
 
   function updateAmberDatasets() {
-    const h = new Date().getHours();
+    const h = batteryNow().hour;
     const arr = (currentType === 'sell' || currentType === 'sell_high') ? AMBER_FIT : AMBER_BUY;
     const { actual, forecast } = splitAtHour(arr, h);
     chart.data.datasets[3].data = actual;
@@ -721,8 +725,8 @@ function pricyRun(card, root) {
     const hass = getHass();
     try {
       const now         = new Date();
-      const midnight    = new Date(now); midnight.setHours(0,0,0,0);
-      const currentHour = now.getHours();
+      const midnight    = new Date(LIB.dayStartMs(now));
+      const currentHour = LIB.zoned(now).hour;
       const histResult  = await hass.callWS({
         type: 'history/history_during_period',
         start_time: midnight.toISOString(), end_time: now.toISOString(),
@@ -735,7 +739,7 @@ function pricyRun(card, root) {
         history.forEach(s => {
           const v = parseFloat(s.s); if (isNaN(v)) return;
           const cents = Math.abs(v) < 5 ? v * 100 : v;
-          buckets[new Date(s.lu * 1000).getHours()].push(cents);
+          buckets[LIB.zoned(s.lu * 1000).hour].push(cents);
         });
         return buckets.map(b => b.length ? Math.round(b.reduce((a,c)=>a+c,0)/b.length) : null);
       }
@@ -751,7 +755,9 @@ function pricyRun(card, root) {
           if (isNaN(raw)) return;
           let v = Math.abs(raw) < 5 ? raw * 100 : raw;
           if (negateFIT) v = -v;
-          let h = f.start_time_time ? parseInt(f.start_time_time.split(':')[0]) : new Date(f.start_time ?? f.startTime ?? f.start).getHours();
+          const start = Date.parse(f.start_time ?? f.startTime ?? f.start);
+          if (isNaN(start)) return;
+          const h = LIB.zoned(start).hour;
           if (h >= 0 && h < 24) buckets[h].push(v);
         });
         return buckets.map(b => b.length ? Math.round(b.reduce((a,c)=>a+c,0)/b.length) : null);
@@ -1083,7 +1089,7 @@ function pricyRun(card, root) {
             updateHourDetailsPanel(hour);
           } else {
             $('chart').style.cursor = '';
-            updateHourDetailsPanel(new Date().getHours());
+            updateHourDetailsPanel(batteryNow().hour);
           }
         },
         onClick: function(event, elements) {
@@ -1153,7 +1159,7 @@ function pricyRun(card, root) {
   function onInputLeave() {
     _inputHoverHour = null;
     chart.update('none');
-    updateHourDetailsPanel(new Date().getHours());
+    updateHourDetailsPanel(batteryNow().hour);
   }
 
   function updateValue(panelId, hour, raw) {
@@ -1274,7 +1280,7 @@ function pricyRun(card, root) {
       card.style.setProperty('--active-curve', gc(CC[type]||'--battman-blue')); }
     applyTypeUI(type);
     updateChart(); renderAll(); updateDisplay();
-    updateHourDetailsPanel(new Date().getHours());
+    updateHourDetailsPanel(batteryNow().hour);
   }
 
   function switchPeriod(period) {
@@ -1283,7 +1289,7 @@ function pricyRun(card, root) {
     root.querySelectorAll(`#${tabGroup} .tab`).forEach(t => t.classList.remove('active'));
     $('tab-' + period).classList.add('active');
     updateChart(); renderAll(); updateDisplay();
-    updateHourDetailsPanel(new Date().getHours());
+    updateHourDetailsPanel(batteryNow().hour);
   }
 
   function switchEditMode(mode, btn) {
@@ -1297,12 +1303,12 @@ function pricyRun(card, root) {
           });
         });
       });
-      const cm = MONTHS[new Date().getMonth()];
+      const cm = MONTHS[batteryNow().month - 1];
       for (const [s, mths] of Object.entries(SEASON_MONTHS)) {
         if (mths.includes(cm)) { currentPeriod = s; break; }
       }
     } else if (mode === 'month') {
-      currentPeriod = MONTHS[new Date().getMonth()];
+      currentPeriod = MONTHS[batteryNow().month - 1];
     }
     editMode = mode;
     root.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
@@ -1353,7 +1359,7 @@ function pricyRun(card, root) {
   }
 
   async function determineDefaultCurveType() {
-    const hour = new Date().getHours();
+    const hour = batteryNow().hour;
     const high = await checkHighConsumption();
     return hour >= 17 && hour < 22 ? (high ? 'sell_high' : 'sell') : (high ? 'buy_high' : 'buy');
   }
@@ -1398,7 +1404,7 @@ function pricyRun(card, root) {
     showStatus(loaded ? ('✓ Loaded from HA' + (amberLoaded ? ' + Amber' : '')) : 'Ready', loaded || amberLoaded ? 'success' : 'info');
 
     // Show current hour in details panel on load
-    updateHourDetailsPanel(new Date().getHours());
+    updateHourDetailsPanel(batteryNow().hour);
 
     debugLog('Init complete');
 
@@ -1446,6 +1452,7 @@ class BattmanPricyCard extends BattmanCardBase {
   }
 
   run(root) {
+    try { window.BattmanLib.zone(); } catch (e) { return this.problem(e.message); }   // no time zone: say so, never use the device's
     return pricyRun(this, root);
   }
 }

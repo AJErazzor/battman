@@ -47,10 +47,14 @@ cards:
         const c = n * 100;
         return (c < 0 ? '-' : '') + Math.abs(c).toFixed(1) + 'c';
       };
+      // battery time: Home Assistant's time zone, not this device's
+      const TZ = hass?.config?.time_zone;
+      if (!TZ) return '<div style="padding:12px 14px;font-size:12px;font-weight:700;line-height:1.5;color:var(--battman-darkred);background:var(--battman-surface-card);border-radius:8px">Home Assistant has no time zone set (Settings → System → General).</div>';
       const time = (entity) => {
         const t = entity?.attributes?.start_time;
         if (!t) return '--:--';
         return new Date(t).toLocaleTimeString([], {
+          timeZone: TZ,
           hour: '2-digit',
           minute: '2-digit',
           hour12: false

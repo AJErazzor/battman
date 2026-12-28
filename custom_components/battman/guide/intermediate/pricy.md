@@ -62,7 +62,7 @@ Needy times are while the house is using a lot of power, or, between 10 am and 4
 
 ### The Amber line
 
-Up to this hour, each hour is the average of today's actual prices in it. From this hour on, it's Amber's forecast. An hour with neither takes the average of the hours each side.
+Up to this hour, each hour is the average of today's actual prices in it. From this hour on, it's Amber's forecast. An hour with neither takes the average of the hours each side. Hours are in Home Assistant's time zone, like the curves.
 
 <a id="readouts"></a>
 ## Hour details

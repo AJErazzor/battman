@@ -112,7 +112,11 @@ custom_fields:
              : attr.needPower ? {text: 'Needy Curve, High Consumption, Panic!', icon: 'mdi:kettle-alert', color: C.darkred}
              :                  {text: 'Normal Curve, Chill.', icon: 'mdi:emoticon-cool-outline', color: C.green};
 
-    const now = new Date(), nm = now.getHours() * 60 + now.getMinutes();
+    // battery time: Home Assistant's time zone, not this device's (the evening peak and the rules are in it)
+    const TZ = hass?.config?.time_zone;
+    if (!TZ) return '<div style="padding:12px 14px;font-size:12px;font-weight:700;line-height:1.5;color:var(--battman-darkred);background:var(--battman-surface-card);border-radius:8px">Home Assistant has no time zone set (Settings → System → General).</div>';
+    const wall = d => Object.fromEntries(new Intl.DateTimeFormat('en-US', {timeZone: TZ, hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'}).formatToParts(d).map(x => [x.type, x.value]));
+    const now = new Date(), nowW = wall(now), nowH = +nowW.hour, nm = nowH * 60 + +nowW.minute;
     const L = SC && SC.live ? SC.live : {
       fit:  parseFloat(states['sensor.amber_5min_current_feed_in_price']?.state) * 100,
       buy:  parseFloat(states['sensor.amber_5min_current_general_price']?.state) * 100,
@@ -175,17 +179,20 @@ custom_fields:
     const SELL = side('sell'), BUY = side('buy');
 
     // Bottom pill: the side that's acting (else a 'would'), its reason, settings and timer
-    const hm = d => ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+    const hm = d => { const w = wall(d); return w.hour + ':' + w.minute; };
     const ampm = h => { h = ((h % 24) + 24) % 24; return (h % 12 || 12) + (h < 12 ? 'am' : 'pm'); };
     // the dock's live timer is the source; watchdogResetOverridesAt is only a fallback
     const resetAt = SC && SC.live && SC.live.reset !== undefined ? SC.live.reset : (() => {
       const tm = states['[[map:override_timer]]'];
       if (tm?.state === 'active') { const f = new Date(tm.attributes.finishes_at); if (isFinite(f) && f > now) return hm(f); }
-      const t = new Date(P.watchdogResetOverridesAt); return isFinite(t) && t > now ? hm(t) : null; })();
+      const at = String(P.watchdogResetOverridesAt || '');
+      // saved without a zone ("2026-12-28T06:00:00") it's battery time already: compare it as written
+      if (/^\d{4}-\d\d-\d\dT\d\d:\d\d(:[\d.]+)?$/.test(at)) return at.slice(0, 16) > `${nowW.year}-${nowW.month}-${nowW.day}T${nowW.hour}:${nowW.minute}` ? at.slice(11, 16) : null;
+      const t = new Date(at); return isFinite(t) && t > now ? hm(t) : null; })();
     const ruleTo = (kind) => {
       if (SC && SC.live && SC.live.ruleTo !== undefined) return SC.live.ruleTo;
-      const r = (states[kind === 'buy' ? '[[map:buy_rules]]' : '[[map:sell_rules]]']?.attributes?.rules || [])[now.getHours()];
-      return r && r.isActive && parseInt(r.hours_ahead) > 0 ? ampm(now.getHours() + parseInt(r.hours_ahead)) : null; };
+      const r = (states[kind === 'buy' ? '[[map:buy_rules]]' : '[[map:sell_rules]]']?.attributes?.rules || [])[nowH];
+      return r && r.isActive && parseInt(r.hours_ahead) > 0 ? ampm(nowH + parseInt(r.hours_ahead)) : null; };
     // dock overrides: [pill name, price attr, SOC attr, allow-reset param, dock colour]
     const OV = {Anytime: ['Buy Anytime', 'buyPriceAnytime', 'buyBelowAnytime', 'buyAnytimeAllowReset', C.purple],
                 Solar:   ['Sell Solar', 'sellPriceSolar', 'sellAboveSolar', 'sellSolarAllowReset', C.orange],

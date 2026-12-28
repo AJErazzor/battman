@@ -28,8 +28,8 @@ const cur = { hass: null };
 globalThis.document = { querySelector: (q) => (q === "home-assistant" ? { hass: cur.hass } : null), createElement: () => ({}),
   head: { appendChild() {} }, addEventListener() {} };
 (0, eval)(fs.readFileSync(path.join(WWW, "battman-lib.js"), "utf8"));
-const L = window.BattmanLib;
 const C = await import(pathToFileURL(path.join(WWW, "battman-overrides.js")).href);
+const L = window.BattmanLib;       // (after the import: the card loads the library itself)
 const CORE = await import(pathToFileURL(path.join(WWW, "battman-overrides-core.js")).href);
 
 // ---- helpers ----
@@ -47,7 +47,7 @@ function world(attrs = {}, extra = {}) {
     start_time: new RealDate(NOW + (i + 1) * 300e3).toISOString(), duration: 5, advanced_price_predicted: 0.1 + 0.15 * Math.abs(Math.sin(i / 12)) }) ) } };
   Object.assign(st, clone(extra));
   const sent = [], calls = [];
-  const hass = { states: st, connection: { sendMessage: (m) => sent.push(m) }, callService: (d, s, x) => calls.push([d, s, x]),
+  const hass = { states: st, config: { time_zone: "Australia/Adelaide" }, connection: { sendMessage: (m) => sent.push(m) }, callService: (d, s, x) => calls.push([d, s, x]),
     callApi: async () => ({ entities: { parameters: PE, override_timer: TM, sell_total: "sensor.battman_sell_total", buy_total: "sensor.battman_buy_total", apply_scene_script: "script.battman_apply_scene", sigen_available_max_active_power: "sensor.sigen_plant_available_max_active_power" } }) };
   cur.hass = hass;
   return { st, hass, sent, calls, ev: () => sent.map((m) => m.event_data) };

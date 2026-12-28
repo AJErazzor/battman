@@ -225,6 +225,8 @@ The timer bar shows while the timer is running and an override is set or pinned,
 - **Middle:** the countdown and "until" time, or **OFF** and "tap to set". Tap for the timer sheet: **Extend** (+15m, +30m, +1h, +2h) or **Start for**, **Run until**, **Set until** or **Duration h**, **Cancel timer** and **Set**. Hold for the timer's details.
 - **H / M, − and +:** **H** or **M** picks the step. **+** adds an hour or a minute, or starts the timer. **−** takes it off a running timer and does nothing while the timer is off.
 
+"Until" and finish times are in Home Assistant's time zone, where the battery is, even when your phone is somewhere else.
+
 While the timer runs, overrides don't clear when they reach their SOC. When it finishes or is cancelled, unlocked overrides clear.
 
 ### Presets and scenes
@@ -250,7 +252,7 @@ Amber's current SELL price above its current BUY price, each with a countdown to
 
 ### Reading it
 
-The wide tile at the top of each half shows **SELL** or **BUY**, the time the price started, the price, and on the right the countdown to the next price. While Battman's estimated-price sensor is on, the price pulses and the countdown has **Estimating** above it. Under it are the next eight periods, each with its start time, its price and ↑, ↓ or → against the period before it (the first against the current price).
+The wide tile at the top of each half shows **SELL** or **BUY**, the time the price started (in Home Assistant's time zone), the price, and on the right the countdown to the next price. While Battman's estimated-price sensor is on, the price pulses and the countdown has **Estimating** above it. Under it are the next eight periods, each with its start time, its price and ↑, ↓ or → against the period before it (the first against the current price).
 
 A price Battman doesn't have shows "—" on a grey tile.
 

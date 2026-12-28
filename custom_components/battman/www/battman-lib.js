@@ -7,7 +7,40 @@ window.BattmanLib=(function(){
 var L = {};
 L.VERSION = 1;
 L.pad = function (n) { return ("0" + n).slice(-2); };
-L.clk = function (d) { return L.pad(d.getHours()) + ":" + L.pad(d.getMinutes()); };
+// ── Battery time ──
+// Curves, rules and timers are in Home Assistant's time zone (where the battery is), whatever zone this phone or
+// computer is in. "Now" is the same moment everywhere; only its hour and date depend on the zone, so a card asks
+// here for those, never getHours() or setHours(), which answer for the device.
+L.NO_ZONE = "Home Assistant has no time zone set (Settings \u2192 System \u2192 General).";
+L.zone = function () {
+  var h = L.hass(), z = h && h.config && h.config.time_zone;
+  if (!z) throw new Error(L.NO_ZONE);
+  return z;
+};
+// a moment (a Date, or ms) as battery time: { year, month (1-12), day, hour, minute, second }
+var zoneFormats = {};
+L.zoned = function (at) {
+  var z = L.zone(), out = {};
+  var f = zoneFormats[z] || (zoneFormats[z] = new Intl.DateTimeFormat("en-US", { timeZone: z, hourCycle: "h23",
+    year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", second: "numeric" }));
+  f.formatToParts(+at).forEach(function (p) { if (p.type !== "literal") out[p.type] = +p.value; });
+  return out;
+};
+// the other way: the moment (ms) a battery-time clock reads this. day may run past the month's end (32 = the 1st).
+// A time daylight saving skips (2:30 when 2:00 jumps to 3:00) is taken an hour later; one that happens twice, the first.
+L.zonedMs = function (year, month, day, hour, minute) {
+  var wall = Date.UTC(year, month - 1, day, hour, minute), DAY = 86400000;
+  var offset = function (ms) {
+    var p = L.zoned(ms);
+    return Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second) - Math.floor(ms / 1000) * 1000;
+  };
+  var before = offset(wall - DAY), after = offset(wall + DAY);   // the same, except around a daylight saving change
+  if (offset(wall - before) === before) return wall - before;
+  return offset(wall - after) === after ? wall - after : wall - before;
+};
+// midnight, battery time, at the start of the day a moment falls in
+L.dayStartMs = function (at) { var p = L.zoned(at); return L.zonedMs(p.year, p.month, p.day, 0, 0); };
+L.clk = function (d) { var p = L.zoned(d); return L.pad(p.hour) + ":" + L.pad(p.minute); };
 L.hm = function (sec) {
   var m = Math.round(sec / 60), h = Math.floor(m / 60);
   m = m % 60;
@@ -18,11 +51,12 @@ L.hass = function () { return document.querySelector("home-assistant").hass; };
 L.clkIcon = function () {
   return "<svg viewBox=\"0 0 24 24\" style=\"width:10px;height:10px;fill:var(--battman-text-dim);flex:none\"><path d=\"M13 3h-2v2h2V3zm7.03 4.39 1.42-1.42a9 9 0 0 0-1.42-1.42l-1.42 1.42A9 9 0 1 0 21 13a8.94 8.94 0 0 0-.97-5.61zM12 20a7 7 0 1 1 0-14 7 7 0 0 1 0 14zm1-11h-2v6h2V9z\"/></svg>";
 };
+// the next time the battery's clock reads "HH:MM": seconds until then, and whether that's tomorrow
 L.nextAt = function (v) {
-  var p = String(v).split(":"), n = new Date(), t = new Date(n);
-  t.setHours(parseInt(p[0], 10), parseInt(p[1], 10), 0, 0);
+  var p = String(v).split(":"), h = parseInt(p[0], 10), m = parseInt(p[1], 10);
+  var n = Date.now(), d = L.zoned(n), t = L.zonedMs(d.year, d.month, d.day, h, m);
   var roll = false;
-  if (t - n < 60000) { t.setDate(t.getDate() + 1); roll = true; }
+  if (t - n < 60000) { t = L.zonedMs(d.year, d.month, d.day + 1, h, m); roll = true; }
   return { sec: Math.round((t - n) / 1000), roll: roll };
 };
 L.sunAt = function (H, k) {

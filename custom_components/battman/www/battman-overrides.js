@@ -14,6 +14,7 @@
 
 import { AMBER as AMBER_ENT, BattmanCardBase, SIGEN, battmanDefine, battmanMap, battmanPicker, esc, inCardPicker } from "./battman-card-base.js";
 import { helpRegister } from "./battman-help-layer.js";
+import "./battman-lib.js";   // sets window.BattmanLib: here before the card first draws
 import { OVERRIDES, READBACK_STYLE, colours, isFalse, isOn, isTrue, money, num, pad2, presetRows, readbackHtml, rowHtml, socLocked, stripHtml } from "./battman-overrides-core.js";
 
 // Battman's own names are replaced by the entity map's when the card starts (run); the rest are named directly.
@@ -330,7 +331,7 @@ function timerHtml(st, unit) {
     + `<div style="position:absolute;top:2px;left:${on ? "19px" : "2px"};width:21px;height:21px;border-radius:50%;background:${on ? "var(--battman-blue)" : "var(--battman-text-muted)"};transition:all .2s"></div></div>`;
   let mid;
   if (on && rem !== null) {
-    const until = new Date(t.attributes.finishes_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    const until = lib().clk(new Date(t.attributes.finishes_at));
     mid = `<div id="tcd" style="color:var(--battman-blue);font-size:22px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:0.01em">${countdown(rem)}</div>`
       + `<div style="color:var(--battman-blue);font-size:13px;font-weight:700;margin-top:4px">until ${until}</div>`;
   } else {
@@ -1039,6 +1040,7 @@ class BattmanOverrides extends BattmanCardBase {
     let inner = null;
     battmanMap(this.hass, ["parameters", "override_timer", "sell_total", "buy_total", "apply_scene_script", "sigen_available_max_active_power"])
       .then((m) => {
+        lib().zone();   // timers are in battery time: without Home Assistant's time zone, say so on the card
         Object.assign(E, { params: m.parameters, timer: m.override_timer, sellTotal: m.sell_total, buyTotal: m.buy_total, scene: m.apply_scene_script,
           chargeKw: m.sigen_available_max_active_power });
         inner = this.start(root);
