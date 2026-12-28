@@ -24,6 +24,8 @@ const VARS = ["--battman-sky", "--battman-text-bright", "--battman-text-muted", 
   "--battman-surface-card", "--battman-blue", "--battman-blue-soft-bg", "--battman-blue-border-strong", "--primary-text-color",
   "--secondary-text-color", "--primary-color", "--divider-color", "--card-background-color", "--primary-font-family"];
 const PAD = 8;
+const LOST_MS = 6000;        // how long to look for a step's control before offering to skip the step
+const WAIT_MS = 5000;        // how long a "check it" step waits for its outcome before letting the person move on
 const PRESSABLE = "button, a[href], [role=button], [role=switch], [role=checkbox], [role=tab], select, input, textarea, label, summary, ha-switch, ha-select, ha-checkbox";
 
 const CSS = `
@@ -42,6 +44,8 @@ const CSS = `
 .say { font-weight: 700; font-size: 18px; line-height: 1.3; margin: 4px 0 4px; }
 .body { margin: 0 0 12px; }
 .note { margin: 0 0 12px; font-size: 13px; color: var(--battman-text-muted, var(--secondary-text-color, #aaa)); }
+.choices { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+.choices button { text-align: left; }
 .nav { display: flex; align-items: center; gap: 8px; }
 .nav .sp { flex: 1; }
 button { font: inherit; font-size: 14px; padding: 6px 14px; border-radius: 8px; cursor: pointer; min-height: 34px; text-shadow: none;
@@ -128,6 +132,7 @@ function onTop(el) {
 
 // the whole control around a piece of text: the nearest thing that can be pressed, inside scope
 function controlAround(el, scope) {
+  if (el.matches(".preset-dropdown")) return el;     // an open list to pick from: the list, not the row of buttons it hangs off
   const pointer = (n) => n && n.nodeType === 1 && n !== scope && within(n, scope) && getComputedStyle(n).cursor === "pointer";
   for (let n = el; n && n !== scope; n = up(n)) {
     if (n.nodeType !== 1) continue;
@@ -154,6 +159,17 @@ function fieldAround(el, scope) {
     if (rectOf(n).height > 140) return null;          // a whole block, not one field's row
     if ([...n.querySelectorAll(FIELD)].some(shown)) return n;
   }
+  return null;
+}
+// does el take up (nearly) all of the card?
+function fills(el, scope) {
+  const a = rectOf(el), b = rectOf(scope);
+  return a.width * a.height > b.width * b.height * 0.85;
+}
+// the outlined panel el sits in, inside the control (the State card's SELL and BUY tiles), or null
+function panelAround(el, control) {
+  for (let n = up(el); n && n !== control; n = up(n))
+    if (n.nodeType === 1 && parseFloat(getComputedStyle(n).borderTopWidth) > 0) return fills(n, control) ? null : n;
   return null;
 }
 // a folded box around el (Settings sections, Log's sections, <details>): [the box, its header to press]
@@ -210,6 +226,50 @@ function inShownNames(step) {
   return out;
 }
 
+// ── where the cards are ─────────────────────────────────────────────────────────────────────────
+// The dashboard is the person's to rearrange, so before starting, each step's card is looked up in the dashboard's
+// layout: a step follows a card that's on another view, and a card that isn't on the dashboard at all is reported.
+// views: the dashboard's views as Home Assistant stores them. Returns {steps, missing: [card, …]}.
+export function placeSteps(steps, views) {
+  const has = (node, type) => Array.isArray(node) ? node.some((n) => has(n, type))
+    : !!node && typeof node === "object" && (node.type === type || Object.values(node).some((n) => has(n, type)));
+  const pathOf = (view, i) => String(view.path || i);
+  const missing = new Set();
+  const placed = steps.map((s) => {
+    if (!s.card) return s;                      // a popup's step: it has no view of its own to go to
+    const on = views.map((v, i) => (has(v, `custom:${s.card}`) ? pathOf(v, i) : null)).filter((p) => p !== null);
+    if (!on.length) missing.add(s.card);
+    return !on.length || on.includes(s.view) ? s : Object.assign({}, s, { view: on[0] });
+  });
+  return { steps: placed, missing: [...missing] };
+}
+
+// "battman-cost-chart" as the card picker names it, without "Battman" in front
+function cardName(tag) {
+  const entry = (window.customCards || []).find((c) => c.type === tag);
+  return (entry && entry.name ? entry.name : tag.replace(/^battman-/, "").replace(/-/g, " ")).replace(/^Battman /, "");
+}
+
+// Start a walkthrough on this dashboard, wherever its cards are. Resolves to "" once started, or to a message saying
+// which card is missing. A layout that can't be read stops nothing: the walkthrough looks where the guide says.
+export async function startTourHere({ title, steps }, hass, dash) {
+  let views = null;
+  try {
+    const config = await hass.connection.sendMessagePromise({ type: "lovelace/config", url_path: dash === "lovelace" ? null : dash });
+    views = config && config.views;
+  } catch (e) { /* not a dashboard with a stored layout */ }
+  if (Array.isArray(views) && views.length) {
+    const at = placeSteps(steps, views);
+    if (at.missing.length) {
+      const names = at.missing.map(cardName), one = names.length === 1;
+      return `Show me needs the ${names.join(" and ")} card${one ? "" : "s"}, which ${one ? "isn't" : "aren't"} on this dashboard. The steps above still apply once you add ${one ? "it" : "them"}.`;
+    }
+    steps = at.steps;
+  }
+  startTour({ title, steps });
+  return "";
+}
+
 export function startTour({ title, steps }) {
   stopTour();
   if (!steps || !steps.length) return;
@@ -260,9 +320,12 @@ function go(i, dir = 1) {
   t.lensEl = null;
   t.pressed = false;
   t.finished = false;
+  t.answer = "";
   t.popupsAtStart = anyPopups().length;
   t.counted = false;
   t.popupSince = 0;
+  t.lostSince = Date.now();
+  t.landedAt = 0;
   if (!t.step.popup) navigate(`/${t.dash}/${t.step.view}`);
   draw("finding");
 }
@@ -291,9 +354,13 @@ function locate(s) {
   if (!scope) return null;
   let lens = scope;
   if (s.target) {
-    const txt = findShown(scope, s.target);
+    // in="sellRules": only that section of the Settings card
+    const part = s.in ? deepAll(scope.shadowRoot || scope, (el) => el.dataset && el.dataset.sec === s.in)[0] : scope;
+    const txt = part && findShown(part, s.target);
     if (!txt) return { scope, card, lens: null };
     lens = controlAround(txt, scope);
+    // only to look at, on a card that's one big button (State): ring the part named, not the whole card
+    if (s.until === "next" && fills(lens, scope)) lens = panelAround(txt, lens) || lens;
   }
   return { scope, card: card || scope, lens };
 }
@@ -342,7 +409,12 @@ function tick() {
   if (s.popup && !(at && at.scope)) {
     if (!t.popupSince) t.popupSince = Date.now();
     if (Date.now() - t.popupSince > 1200) {
-      if (t.cameBy && t.cameBy !== "popup" && t.cameBy !== "next") return go(t.i + 1);
+      if (t.cameBy && t.cameBy !== "popup" && t.cameBy !== "next") {
+        const by = t.cameBy;
+        go(t.i + 1);
+        if (tour === t) t.cameBy = by;          // the next step may be in the popup that never opened: skip it too
+        return;
+      }
       for (let k = t.i - 1; k >= 0; k--) if (String(t.steps[k].until || "").split("|").includes("popup")) return go(k, -1);
     }
   } else t.popupSince = 0;
@@ -350,7 +422,15 @@ function tick() {
   const top = openPopups().pop() || document.body;
   if (t.host.parentNode !== top) top.appendChild(t.host);
   t.host.dataset.at = (!at ? "no-scope" : !at.lens ? "no-target" : shown(at.lens) ? "shown" : "hidden") + ` ${t.i} ${anyPopups().length}/${t.popupsAtStart}`;   // what it sees (for checks)
-  if (!at || !at.lens) { if (t.landed || !t.extra) draw("finding"); return; }
+  // not on the page, or there but hidden with nothing to unfold: after a while, say so and offer to skip the step
+  // (not where Next already shows, and not once the person has pressed the control)
+  const lost = () => {
+    if (t.pressed || /next/.test(s.until)) return false;
+    if (Date.now() - t.lostSince < LOST_MS) return false;
+    draw("lost");
+    return true;
+  };
+  if (!at || !at.lens) { if (!lost() && (t.landed || !t.extra)) draw("finding"); return; }
   if (!s.popup && at.card) t.homeCard = at.card;     // the card on the page the walkthrough is working with
   // folded away: a step of its own, to open it first
   if (!shown(at.lens)) {
@@ -360,17 +440,38 @@ function tick() {
       land(t.extra.head, at.card, true);
       draw("fold");
     }
+    if (!f) lost();
     return;
   }
+  t.lostSince = Date.now();
   if (t.extra) t.extra = null;
   if (t.lensEl !== at.lens) {
     land(at.lens, at.card, false);
     draw("found");
-  } else if (!inView(at.lens) && Date.now() - (t.scrolled || 0) > 1500) {
+    makeRoom(at.lens);
+    t.landedAt = t.landedAt || Date.now();
+  } else if (/^state:[^|]*$/.test(s.until) && Date.now() - t.landedAt > WAIT_MS) {
+    // nothing to press here, only an outcome to see, and it hasn't come: the person may have pressed Cancel
+    draw("waiting");
+  }
+  if (t.lensEl === at.lens && !inView(at.lens) && Date.now() - (t.scrolled || 0) > 1500) {
     // still off screen (a scroll was cut short as the card redrew): bring it in again
     t.scrolled = Date.now();
     at.lens.scrollIntoView({ block: s.popup ? "nearest" : "center" });
   }
+}
+// On a phone the words go above or below the control. A tall one in the middle of the screen (Curvy's hours) leaves too
+// little room on either side, so the words would cover it: bring it down to the bottom instead, with the words above.
+function makeRoom(el) {
+  const vh = window.innerHeight, h = rectOf(el).height, words = tour.root.querySelector(".words").offsetHeight;
+  if (tour.step.popup || window.innerWidth >= 600) return;
+  const gap = 24, side = (vh - h) / 2;                       // side: the room above and below it once it's in the middle
+  const top = headerBottom() + 12;
+  if (side >= words + gap || top + words + h + gap * 2 > vh) return;   // there's room already, or there never will be
+  const was = el.style.scrollMarginBottom;
+  el.style.scrollMarginBottom = `${gap}px`;                  // not hard against the edge of the screen
+  el.scrollIntoView({ block: "end", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  el.style.scrollMarginBottom = was;
 }
 const inView = (el) => { const r = rectOf(el); return r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth; };
 
@@ -423,23 +524,34 @@ function copyTheme(el) {
 
 const esc = (v) => String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// a step's choices: [{label, to}], to "next" or the answer the walkthrough ends with
+const choicesOf = (s) => String(s.choose || "").split("|").filter(Boolean).map((c) => {
+  const at = c.indexOf("=");
+  return { label: c.slice(0, at), to: c.slice(at + 1) };
+});
+
 function draw(state) {
   const t = tour;
   const s = t.step, n = t.steps.length, last = t.i === n - 1;
   const w = t.root.querySelector(".words");
-  const say = state === "fold" ? `Open ${t.extra && t.extra.head ? t.extra.head.textContent.replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ") : "this section"}` : s.say;
-  const body = state === "fold" ? "It's folded. Tap its heading to open it." : s.body;
-  const fwd = (String(s.until || "").split("|").includes("next") || state === "done") && state !== "fold";
+  const say = state === "fold" ? `Open ${t.extra && t.extra.head ? t.extra.head.textContent.replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ") : "this section"}` : state === "answer" ? t.answerTo : s.say;
+  const body = state === "fold" ? "It's folded. Tap its heading to open it." : state === "answer" ? t.answer : s.body;
+  const fwd = (String(s.until || "").split("|").includes("next") || state === "done" || state === "waiting" || (state === "lost" && !last)) && state !== "fold";
+  const choices = state === "found" ? choicesOf(s) : [];
   const key = `${t.i}|${state}`;
   if (t.last === key) return;
   t.last = key;
   w.classList.remove("in");
   w.innerHTML = `<div class="meta">Step ${t.i + 1} of ${n} · ${esc(t.title)}</div><div class="say">${esc(say)}</div><p class="body">${esc(body)}</p>`
     + (state === "finding" ? `<p class="note">Finding it… If it doesn't show, it may not be on this screen.</p>` : "")
+    + (state === "lost" ? `<p class="note">It isn't on this screen. ${last ? "Press Stop to finish here." : "Skip this step, or stop here."}</p>` : "")
+    + (state === "waiting" ? `<p class="note">This hasn't happened yet. If you pressed Cancel, that's expected.</p>` : "")
+    + (choices.length ? `<div class="choices">${choices.map((c, i) => `<button data-act="choose" data-i="${i}">${esc(c.label)}</button>`).join("")}</div>` : "")
     + (state === "done" ? `<p class="note done">That's it.</p>` : "")
     + `<div class="nav"><button data-act="back" ${t.i ? "" : "disabled"}>Back</button><span class="sp"></span>`
-    + (last && fwd ? "" : `<button data-act="stop">Stop</button>`) + (fwd ? `<button data-act="next" class="fwd">${last ? "Done" : "Next"}</button>` : "") + `</div>`;
-  if (state === "finding") {
+    + (state === "answer" ? `<button data-act="stop" class="fwd">Done</button>` : last && fwd ? "" : `<button data-act="stop">Stop</button>`)
+    + (fwd && !choices.length && state !== "answer" ? `<button data-act="next"${state === "lost" ? ' data-skip="1"' : ""} class="fwd">${state === "lost" ? "Skip this step" : last ? "Done" : "Next"}</button>` : "") + `</div>`;
+  if (state === "finding" || state === "lost") {
     t.root.querySelector(".ring").hidden = true;
     t.lensEl = null;
     t.chain = [];
@@ -573,7 +685,13 @@ function onOwnClick(e) {
   if (!b || !tour) return;
   e.stopPropagation();
   const a = b.dataset.act;
-  if (a === "next") { tour.ended = "next"; go(tour.i + 1); }
+  if (a === "next") { tour.ended = b.dataset.skip ? "skip" : "next"; go(tour.i + 1); }
+  else if (a === "choose") {
+    const c = choicesOf(tour.step)[Number(b.dataset.i)];
+    if (c.to === "next") { tour.ended = "next"; go(tour.i + 1); }
+    else { tour.answer = c.to; tour.answerTo = c.label; tour.finished = true; draw("answer"); }      // the answer stays until Done, or a click on the page
+  }
+  else if (a === "back" && tour.finished && tour.answer) { tour.answer = ""; go(tour.i); }   // choose again
   else if (a === "back") { tour.ended = ""; go(tour.i - 1, -1); }
   else if (a === "stop") stopTour();
   else if (a === "resume") { tour.paused = false; tour.last = null; draw(tour.lensEl ? "found" : "finding"); }

@@ -12,7 +12,7 @@
 // (<!-- guide:repairs -->).
 
 import { battmanMap, esc, problemHtml } from "./battman-card-base.js";
-import { pageHref, renderPage } from "./battman-guide-md.js";
+import { pageHref, renderPage, slugify } from "./battman-guide-md.js";
 import { decorateHowto } from "./battman-guide-howto.js";
 import { headerBottom } from "./battman-help-layer.js";
 
@@ -159,6 +159,7 @@ export function mount(card) {
   let index = null;
   let map = null;
   let shown = null;          // the page id on screen
+  let howto = null;          // the How do I…? page's tasks while it's on screen: {reveal(id)}
   let repairs;               // Battman's open Repairs: undefined until first read, null when they couldn't be read
   let paused = false;
   let moved = false;         // false until the first page is shown (don't take the focus on load)
@@ -205,6 +206,7 @@ export function mount(card) {
   }
 
   function scrollTo(anchor) {
+    if (anchor && howto) howto.reveal(anchor);     // a link to a task opens it
     const target = anchor && root.getElementById(anchor);
     if (target) {
       target.scrollIntoView({ block: "start" });
@@ -225,6 +227,38 @@ export function mount(card) {
     return index ? [index.home, ...index.tracks.flatMap((t) => t.pages)] : [];
   }
 
+  // a page's Markdown, read once per page load
+  async function pageText(page) {
+    if (!pages.has(page)) pages.set(page, (await hass.callApi("GET", `battman/guide/page/${page}`)).markdown);
+    return pages.get(page);
+  }
+
+  // The sections (## headings) of the guide's other pages that match every search test, best first: a heading that
+  // matches beats one whose text does. At most six.
+  async function searchGuide(tests) {
+    const hits = [];
+    for (const p of allPages()) {
+      if (p.id === "home" || p.id === shown) continue;
+      let anchor = "", section = null;
+      const sections = [];
+      for (const line of (await pageText(p.id)).split("\n")) {
+        const id = /^<a id="([^"]+)"><\/a>$/.exec(line);
+        const head = /^## (.+)$/.exec(line);
+        if (id) anchor = id[1];
+        else if (head) sections.push(section = { page: p.id, where: p.title, title: head[1].replace(/[*`]/g, ""), anchor: anchor || slugify(head[1]), text: "" });
+        else if (section) section.text += ` ${line}`;
+        if (!id && line.trim()) anchor = "";
+      }
+      for (const s of sections) {
+        // what's read, not what's behind it: no hidden markers, pictures or link addresses
+        const text = `${s.title} ${s.text}`.replace(/<!--.*?-->|!\[[^\]]*\]\([^)]*\)|<[^>]+>/g, " ").replace(/\]\([^)]*\)/g, " ").toLowerCase();
+        if (!tests.every((t) => t.test(text))) continue;
+        hits.push({ ...s, score: tests.filter((t) => t.test(s.title.toLowerCase())).length });
+      }
+    }
+    return hits.sort((a, b) => b.score - a.score).slice(0, 6);
+  }
+
   async function show() {
     if (window.location.pathname !== viewPath || !index) return;
     const { page, anchor } = here();
@@ -237,26 +271,25 @@ export function mount(card) {
       drawToc();
       return;
     }
-    let md = pages.get(page);
-    if (md == null) {
-      try {
-        md = (await hass.callApi("GET", `battman/guide/page/${page}`)).markdown;
-        pages.set(page, md);
-      } catch (e) {
-        article.innerHTML = `<div class="problem">${problemHtml("Battman help problem",
-          `Couldn't read the page ${page} (${(e && (e.body && e.body.message)) || (e && e.message) || e}).`)}</div>`;
-        return;
-      }
-      if (here().page !== page) return;     // moved on while it loaded
+    let md;
+    try {
+      md = await pageText(page);
+    } catch (e) {
+      article.innerHTML = `<div class="problem">${problemHtml("Battman help problem",
+        `Couldn't read the page ${page} (${(e && (e.body && e.body.message)) || (e && e.message) || e}).`)}</div>`;
+      return;
     }
+    if (here().page !== page) return;       // moved on while it loaded
     const out = renderPage(md, page);
     shown = page;
+    howto = null;
     article.innerHTML = out.html;
     fillDirectives();
     if (out.directives.some((d) => d.name === "task")) {
-      decorateHowto(root, article, {
+      howto = decorateHowto(root, article, {
         go: (view) => goHa(`/${dashboard()}/${view}`),
-        showMe: (t) => import("./battman-tour.js").then((m) => m.startTour(t)),
+        showMe: (t) => import("./battman-tour.js").then((m) => m.startTourHere(t, hass, dashboard())),
+        searchGuide,
         openAnchor: anchor,
       });
     }
@@ -300,6 +333,8 @@ export function mount(card) {
   }
 
   // ── live parts ────────────────────────────────────────────────────────────────────────────
+  // the mode's name as the buttons show it (Settings → Mode names)
+  const modeName = (state) => (window.BattmanLib && window.BattmanLib.modeLabel ? window.BattmanLib.modeLabel(state) : state);
   function drawStatus() {
     if (!hass) return;
     const st = (key) => (map && hass.states[map[key]]) || null;
@@ -315,7 +350,7 @@ export function mount(card) {
     const parts = [];
     parts.push(item("Active", enable ? (enable.state === "on" ? "On" : enable.state === "off" ? "Off" : esc(enable.state)) : "not found",
       !enable || enable.state !== "on"));
-    parts.push(item("Mode", mode ? esc(mode.state) : "not found", !mode));
+    parts.push(item("Mode", mode ? esc(modeName(mode.state)) : "not found", !mode));
     const last = run && ago(run.attributes.lastRunAt);
     parts.push(item("Last engine run", last ? esc(last) : "—", !last));
     parts.push(item("Curtail", noExport ? (noExport.state === "on" ? "On (exports stopped)" : noExport.state === "off" ? "Off" : esc(noExport.state)) : "not found", !noExport));
