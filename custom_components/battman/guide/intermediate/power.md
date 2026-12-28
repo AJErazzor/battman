@@ -142,7 +142,7 @@ Each tile shows a price on the left, an arrow, and a battery level (SOC) on the 
 | **Prorated** | The sell price is the prorated one (SELL only). |
 | **Protected** | Sell price protection is on (SELL only; see [Sell price protection](settings.md#protection)). |
 | **Peak 5–9pm** | The evening peak (BUY only). |
-| **Hooover** / **House Party** | The mode is HOOOOVER or House Party. The tile shows the live buy price and "Filling up" or "Paid to use". |
+| **Hoooover** / **House Party** | The mode is HOOOOVER or House Party. The tile shows the live buy price and "Filling up" or "Paid to use". |
 | **Plughole** | Drain is running at a negative buy price. The tile is red and says "Skipping negative buy", or "Waiting for" the Buy Override's negative price. |
 
 ### The pills

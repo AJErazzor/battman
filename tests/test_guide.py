@@ -971,3 +971,32 @@ def test_help_view_has_close_and_back_to_top_and_sticky_contents() -> None:
     assert "battman.lastView" in (WWW / "battman-card-base.js").read_text()
     howto = (WWW / "battman-guide-howto.js").read_text()
     assert not re.search(r"[\U0001F300-\U0001FAFF]|▶ Show me|🔍", howto)        # no icons
+
+
+@NEEDS_NODE
+def test_howto_search_and_moved_cards() -> None:
+    """The task search ignores filler words and endings, and Show me follows a card that's been moved to another view."""
+    script = f"""
+      import {{ searchTests }} from "{(WWW / 'battman-guide-howto.js').as_uri()}";
+      import {{ placeSteps }} from "{(WWW / 'battman-tour.js').as_uri()}";
+      const hit = (typed, text) => searchTests(typed).every((t) => t.test(text));
+      const steps = [{{ view: "power", card: "battman-state" }}, {{ view: "power", popup: "*" }}, {{ view: "log", card: "battman-log" }}];
+      const views = [{{ path: "power", cards: [] }}, {{ sections: [{{ cards: [{{ type: "custom:battman-state" }}] }}] }}];
+      console.log(JSON.stringify({{
+        hits: [hit("stop exporting", "this will stop any exports"), hit("why isn't it selling", "why does it sell")],
+        misses: [hit("ev", "every level"), hit("car", "the card"), hit("stop exporting", "exports resume")],
+        placed: placeSteps(steps, views),
+      }}));"""
+    r = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, text=True, timeout=30)
+    assert r.returncode == 0, r.stderr
+    out = json.loads(r.stdout)
+    assert out["hits"] == [True, True] and out["misses"] == [False, False, False]
+    assert [s["view"] for s in out["placed"]["steps"]] == ["1", "power", "log"]      # a view with no path goes by its number
+    assert out["placed"]["missing"] == ["battman-log"]
+
+
+def test_howto_search_example_finds_a_task() -> None:
+    """The example in the search box has to find something: every word of it is in one task's title."""
+    example = re.search(r"e\.g\. &quot;([^&]+)&quot;", (WWW / "battman-guide-howto.js").read_text()).group(1)
+    titles = [t.lower() for t in re.findall(r"^### (.+)$", _pages()["howto/tasks"], re.M)]
+    assert any(all(w in t for w in example.split() if w not in {"when", "the", "is"}) for t in titles), example
