@@ -79,7 +79,9 @@ async def test_custom_themes_survive_update_and_removal(hass: HomeAssistant) -> 
     (root / "Old Shipped.yaml").write_text("Old: {}\n")
     entry = await _setup(hass)
     assert not (root / "Old Shipped.yaml").exists()                      # stale shipped file cleaned
-    assert len(list(root.glob("*.yaml"))) == 20                         # shipped themes in place
+    shipped = Path(__file__).parents[1] / "custom_components/battman/themes"
+    names = {f.name for f in shipped.glob("*.yaml")}
+    assert names and {f.name for f in root.glob("*.yaml")} == names      # exactly the shipped themes in place
     assert (root / "custom" / "Battman Mine.yaml").exists()
     await hass.config_entries.async_remove(entry.entry_id)
     await hass.async_block_till_done()
