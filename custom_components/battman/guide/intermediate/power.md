@@ -206,10 +206,10 @@ The strip reads **OVERRIDES**, or **OVERRIDES · NO SELL** while a Sell Override
 
 - **No reset**, with a dot per locked override, when a set override has **No Reset** on. The strip's border turns amber.
 - A blue chip with a moon, a scene's name and 00:01, when a scene is armed.
-- **Plughole**, when Drain Battery has it on (**Drain instead of House Party**).
+- **Plughole**, when Drain Battery has it on (**Keep draining at negative prices**) and it can work: Drain Battery has a price, its SOC isn't 100, and the **Buy Override** has a negative price. The Drain Battery row gets a solid red border too.
 - The Net Target readout, in teal (see below).
 
-Each row shows the override's name, **SOC**, **PRICE**, and a dollar figure (**EARN** or **COST**) that estimates the kWh still to move times the price. The right-hand text is the preset's name, "TAP TO SET" for a pinned override that is off, "NO SELLING" or "NO DRAINING", "PLUGHOLE", the move "42% → 80%" with its kWh, or "target met". A padlock means **No Reset** is on.
+Each row shows the override's name, **SOC**, **PRICE**, and a dollar figure (**EARN** or **COST**) that estimates the kWh still to move times the price (not on Drain Battery, whose price is only a trigger). The right-hand text is the preset's name, "TAP TO SET" for a pinned override that is off, "NO SELLING" or "NO DRAINING", the move "42% → 80%" with its kWh, or "target met". A padlock means **No Reset** is on.
 
 - **Tap a row:** quick edit. **SOC %**, **PRICE ¢**, **No Reset**, a timer (**Start for** 15m, 30m, 1h or 2h; **Run until** sunrise, sunset, midnight or 06:00; or **Timer h** or **Until**, where filling one clears the other), then **Clear**, **Save** (as a preset) or **Set**. Presets for that override sit above as chips. Buy Anytime also has a cost preview and **Calculate cheapest price**, which fills **PRICE ¢** from Amber's forecast with the lowest limit that still reaches the SOC by the finish time.
 - **Double-tap a row:** clears it straight away.
@@ -231,7 +231,7 @@ While the timer runs, overrides don't clear when they reach their SOC. When it f
 
 ### Presets and scenes
 
-A **preset** is one override's SOC, price, **No Reset** and timer under a name. A **scene** is two or more overrides, or an override and a Net Target, saved together. In the control centre, **＋ Save current** saves what's set now: one override becomes a preset chip, more become a scene. Pressing a chip applies it; pressing a scene replaces every override and the Net Target.
+A **preset** is one override's SOC, price, **No Reset** and timer under a name; for Drain Battery, **Plughole** too. A row shows a preset's name only while all of its settings match. A **scene** is two or more overrides, or an override and a Net Target, saved together. In the control centre, **＋ Save current** saves what's set now: one override becomes a preset chip, more become a scene. Pressing a chip applies it; pressing a scene replaces every override and the Net Target.
 
 A scene that includes a Net Target has a moon: press it to arm that scene, and it's applied at 00:01. A timer saved with **Until** works out the time again each time it's applied. **Manage** shows a **×** on each chip to delete it. The pin on each override in the control centre keeps its row on the card while it's off.
 

@@ -15,7 +15,7 @@
 import { AMBER as AMBER_ENT, BattmanCardBase, SIGEN, battmanDefine, battmanMap, battmanPicker, esc, inCardPicker } from "./battman-card-base.js";
 import { helpRegister } from "./battman-help-layer.js";
 import "./battman-lib.js";   // sets window.BattmanLib: here before the card first draws
-import { OVERRIDES, READBACK_STYLE, colours, isFalse, isOn, isTrue, money, num, pad2, presetRows, readbackHtml, rowHtml, socLocked, stripHtml } from "./battman-overrides-core.js";
+import { OVERRIDES, PLUG_TEXT, READBACK_STYLE, colours, isFalse, isOn, isTrue, money, num, pad2, presetAttrs, presetRows, presetValue, readbackHtml, rowHtml, socLocked, stripHtml } from "./battman-overrides-core.js";
 
 // Battman's own names are replaced by the entity map's when the card starts (run); the rest are named directly.
 const E = {
@@ -45,7 +45,7 @@ const NUM = "width:100%;box-sizing:border-box;height:37px;background:var(--battm
 const BTN = "flex:1;text-align:center;padding:8px 4px;border-radius:6px;font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer";
 
 const plugStyle = "display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:8px;cursor:pointer;margin-bottom:10px;box-sizing:border-box;background:transparent;border:1px solid var(--battman-border-neutral)";
-const plugInner = (on) => `<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;color:${on ? "var(--battman-red)" : "var(--battman-text-bright)"}">Plughole</div><div style="font-size:10.5px;font-weight:600;line-height:1.35;color:var(--battman-text-muted)">Drain instead of House Party</div></div><div style="width:44px;height:26px;border-radius:13px;flex:none;position:relative;background:${on ? "var(--battman-red)" : "var(--battman-border-neutral)"}"><div style="position:absolute;top:3px;left:${on ? 21 : 3}px;width:20px;height:20px;border-radius:50%;background:#fff"></div></div>`;
+const plugInner = (on) => `<div style="flex:1;min-width:0"><div style="font-size:12px;font-weight:900;letter-spacing:0.08em;text-transform:uppercase;color:${on ? "var(--battman-red)" : "var(--battman-text-bright)"}">Plughole</div><div style="font-size:10.5px;font-weight:600;line-height:1.35;color:var(--battman-text-muted)">${PLUG_TEXT}</div></div><div style="width:44px;height:26px;border-radius:13px;flex:none;position:relative;background:${on ? "var(--battman-red)" : "var(--battman-border-neutral)"}"><div style="position:absolute;top:3px;left:${on ? 21 : 3}px;width:20px;height:20px;border-radius:50%;background:#fff"></div></div>`;
 
 // Cheapest-price calculator (Buy Anytime): shared by the row popup and the control centre.
 const stateNum = (H, id) => { const x = H.states[id]; return x ? parseFloat(x.state) : NaN; };
@@ -178,6 +178,7 @@ function openEdit(o, anchor) {
     ph.setAttribute("data-on", on ? "1" : "0");
     ph.setAttribute("style", plugStyle);
     ph.innerHTML = plugInner(on);
+    rb();   // the read-back says what the switch changes
   };
   if (ph) ph.addEventListener("click", plugToggle);
 
@@ -192,14 +193,13 @@ function openEdit(o, anchor) {
     untilSec = e[1]; Q("t").value = ""; Q("u").value = e[2]; pv();
   }));
 
-  // presets: apply one for this override (values, lock, and its timer)
+  // presets: apply one for this override (values, lock, Plughole for Drain, and its timer)
   const applyPreset = (pi) => {
     const pr = (P.overridePresets || [])[pi];
     if (!pr) return;
     const v = pr.values || {};
     startTimer(L.presetSec(pr));
-    send({ [o.soc]: (v[o.id] && parseFloat(v[o.id].soc)) || 0, [o.price]: (v[o.id] && parseFloat(v[o.id].price)) || 0,
-      [o.reset]: !(v[o.id] && v[o.id].allowReset === false) });
+    send(presetAttrs(o, v[o.id]));
   };
   dlg.querySelectorAll("[data-preset]").forEach((el) => el.addEventListener("click", () => applyPreset(+el.dataset.preset)));
   // hold a chip: what it does, with Close / Start now (shown in place of the editor)
@@ -232,7 +232,9 @@ function openEdit(o, anchor) {
     if (lock) Q("s").value = "";
     Q("s").disabled = lock;
     const soc = parseFloat(Q("s").value) || 0;
-    Q("rb").innerHTML = readbackHtml(o, soc, price, P);
+    // Drain: read back the switch as it is here, not as last saved
+    const now = ph ? { ...P, drainBatteryPlughole: ph.getAttribute("data-on") === "1" } : P;
+    Q("rb").innerHTML = readbackHtml(o, soc, price, now);
   };
   Q("s").addEventListener("input", rb);
   Q("p").addEventListener("input", rb);
@@ -254,7 +256,7 @@ function openEdit(o, anchor) {
     send(d);
   });
 
-  // Save as a preset (this override's SOC, price, lock and timer)
+  // Save as a preset (this override's SOC, price, lock, Plughole for Drain, and timer)
   Q("saveopen").addEventListener("click", () => {
     const sv = parseFloat(Q("s").value) || 0, pr = parseFloat(Q("p").value) || 0;
     if (sv <= 0 && pr <= 0) { Q("sv").innerHTML = `<span style="color:var(--battman-amber);font-size:11px">Set a value first</span>`; return; }
@@ -266,7 +268,8 @@ function openEdit(o, anchor) {
     if (!nm) { Q("nm").style.borderColor = "var(--battman-darkred)"; Q("nm").focus(); return; }
     const th = parseFloat(Q("t").value) || 0, ta = Q("u").value;
     const np = { name: nm, timer: (!ta && th > 0) ? Math.round(th * 3600) : 0,
-      values: { [o.id]: { soc: parseFloat(Q("s").value) || 0, price: parseFloat(Q("p").value) || 0, allowReset: Q("r").getAttribute("data-on") !== "1" } } };
+      values: { [o.id]: presetValue(o, parseFloat(Q("s").value) || 0, parseFloat(Q("p").value) || 0,
+        Q("r").getAttribute("data-on") === "1", !!ph && ph.getAttribute("data-on") === "1") } };
     if (ta) np.timer_at = ta;
     send({ overridePresets: (P.overridePresets || []).concat([np]) });
   });
@@ -491,7 +494,7 @@ function openControl(anchor) {
   const UL = L.runUntilList(H);
   const pins = OVERRIDES.filter((o) => P[o.pin] === "show").map((o) => o.id);
   let MG = false, SV = false, SVALS = null, OPEN = -1, TDUR = "", TUNT = "", ARM = String(P.armedScene || ""), PV = -1;
-  let DRAFT = null;   // what was typed in a panel when its Save was pressed: { i, s, p, locked }
+  let DRAFT = null;   // what was typed in a panel when its Save was pressed: { i, s, p, locked, plug }
   let NTSIDE = "sell", NTV = 0, NTSV = false, ntHold = null, ntN = 0;
   const tm0 = H.states[E.timer] || {};
   if (tm0.state === "active" && tm0.attributes && tm0.attributes.finishes_at) TUNT = L.clk(new Date(tm0.attributes.finishes_at));
@@ -647,6 +650,7 @@ function openControl(anchor) {
       keys.forEach((id) => {
         let o = OVERRIDES.find((x) => x.id === id);
         const cv = id === "net" ? [(SVALS.net.side === "buy" ? "Buy " : "Sell ") + ntFmt(parseFloat(SVALS.net.price) || 0)] : pairs(SVALS[id]);
+        if (id === "drain" && SVALS.drain.plughole) cv.push("Plughole");
         const nm = o ? o.name : (id === "net" ? "Net Target" : id);
         const col = o ? colours(o).c : (id === "net" ? "var(--battman-teal)" : "var(--battman-text-muted)");
         const nr = SVALS[id] && SVALS[id].allowReset === false ? L.lockSvg(AMBER, 13) + `<span style="font-size:10px;color:${AMBER};font-weight:700">no reset</span>` : "";
@@ -701,7 +705,10 @@ function openControl(anchor) {
     if (lock) s.value = "";
     s.disabled = lock;
     const soc = parseFloat(s.value) || 0;
-    q("#rb" + i).innerHTML = readbackHtml(o, soc, price, P);
+    // Drain: read back the switch as it is here, not as last saved
+    const ph = q("#ph" + i);
+    const now = ph ? { ...P, drainBatteryPlughole: ph.getAttribute("data-on") === "1" } : P;
+    q("#rb" + i).innerHTML = readbackHtml(o, soc, price, now);
     // an open panel grows with its read-back (panels open by max-height)
     const b = q("#b" + i);
     if (b && b.style.maxHeight && b.style.maxHeight !== "0px") expand(b);
@@ -715,6 +722,8 @@ function openControl(anchor) {
       q("#s" + i).value = DRAFT.s; q("#p" + i).value = DRAFT.p;
       const r = q("#r" + i);
       if (r && (r.getAttribute("data-on") === "1") !== DRAFT.locked) lockToggle(r);
+      const ph = q("#ph" + i);
+      if (ph && (ph.getAttribute("data-on") === "1") !== DRAFT.plug) ACT.pht(ph);
     }
     pv(i);
     rbPanel(i);
@@ -792,6 +801,7 @@ function openControl(anchor) {
       t.setAttribute("data-on", on ? "1" : "0");
       t.setAttribute("style", plugStyle);
       t.innerHTML = plugInner(on);
+      rbPanel(OVERRIDES.findIndex((o) => o.id === "drain"));   // the read-back says what the switch changes
     },
     dur(t) {
       const i = +t.dataset.i;
@@ -832,7 +842,7 @@ function openControl(anchor) {
       if (Object.keys(v).length > 1) { hassNow().callService("script", E.scene.split(".")[1], { name: p.name }); closeIt(); return; }
       const d = {};
       OVERRIDES.forEach((o) => {
-        if (v[o.id]) { d[o.soc] = parseFloat(v[o.id].soc) || 0; d[o.price] = parseFloat(v[o.id].price) || 0; d[o.reset] = v[o.id].allowReset !== false; }
+        if (v[o.id]) Object.assign(d, presetAttrs(o, v[o.id]));
       });
       fire(d); startTimer(L.presetSec(p)); closeIt();
     },
@@ -863,13 +873,14 @@ function openControl(anchor) {
       const i = +t.dataset.i, o = OVERRIDES[i];
       const sv = parseFloat(q("#s" + i).value) || 0, pr = parseFloat(q("#p" + i).value) || 0;
       const r = q("#r" + i), locked = !!r && r.getAttribute("data-on") === "1";
+      const ph = q("#ph" + i), plug = !!ph && ph.getAttribute("data-on") === "1";
       if (sv <= 0 && pr <= 0 && !(o.allowNegative && pr < 0)) {
         const m = q("#svm" + i);
         if (m) m.innerHTML = `<span style="color:var(--battman-amber);font-size:11px">Set a value first</span>`;
         return;
       }
-      DRAFT = { i, s: q("#s" + i).value, p: q("#p" + i).value, locked };
-      SVALS = { [o.id]: { soc: sv, price: pr, allowReset: !locked } };
+      DRAFT = { i, s: q("#s" + i).value, p: q("#p" + i).value, locked, plug };
+      SVALS = { [o.id]: presetValue(o, sv, pr, locked, plug) };
       SV = true; render();
       const nt = q("#snt"), nu = q("#snu");                            // the timer typed in the panel comes along
       if (nt) nt.value = TDUR;
@@ -880,7 +891,7 @@ function openControl(anchor) {
       const vals = {};
       OVERRIDES.forEach((o) => {
         const s = val(o.soc), pr = val(o.price);
-        if (s > 0 || pr > 0 || (o.allowNegative && pr < 0)) vals[o.id] = { soc: s, price: pr, allowReset: !lockedNow(o) };
+        if (s > 0 || pr > 0 || (o.allowNegative && pr < 0)) vals[o.id] = presetValue(o, s, pr, lockedNow(o), isTrue(P.drainBatteryPlughole));
       });
       const ns = val("netTargetSellPrice"), nb = val("netTargetBuyPrice");
       if (ns !== 0) vals.net = { side: "sell", price: ns }; else if (nb !== 0) vals.net = { side: "buy", price: nb };
