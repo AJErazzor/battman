@@ -118,7 +118,7 @@ class BattmanAmberForecastChartCard extends BattmanCardBase {
       color: var(--secondary-text-color); font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer;
       -webkit-tap-highlight-color: transparent; transition: background .12s ease, border-color .12s ease, color .12s ease; }
     .pill:hover { color: var(--primary-text-color); }
-    .pill.active { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
+    .pill.active { background: var(--primary-color); border-color: var(--primary-color); color: var(--battman-pill-text, var(--card-background-color, #fff)); }
     .chartWrap { flex: 1; position: relative; padding: 10px 10px 6px; min-height: 0; }
     /* chart_height set: the card is its header plus the chart's own height (set on .chartWrap) */
     ha-card.fixed { height: auto; min-height: 0; }

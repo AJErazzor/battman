@@ -1,5 +1,11 @@
 "Battman Retro":
   # font-version: 1 (2026-09-30) — font-ready (scaffold, commented)
+  # 2027-01-01: readability update, its unreadable colours swapped for PICO-8's own hidden colours
+  # (lospec.com/palette-list/pico-8-secret-palette). The signature navy background stays.
+  #   darkred (high prices): coral 142. red (e.g. Drain): pink 14, as the famous red is too dark on this navy
+  #   teal: green 139. pink: peach 143. darkpurple: 134. text-dim: lavender 13
+  #   purple: the one colour not from PICO-8, a lighter lavender. sky stays the same as blue on purpose:
+  #   PICO-8 has no other readable blue, and grey made the solar forecast areas blend together
   # PICO-8 palette (lospec, the most popular retro game palette). Faithful 16-colour mapping.
   mode: "dark"
   # ── THEME FONT (optional) ── uncomment the lines below + pick a font to enable it.
@@ -44,24 +50,24 @@
   accent-color: "var(--battman-blue)"
 
   # ── Red ──
-  battman-red: "#ff004d"
-  battman-red-wash: "rgba(255,0,77,0.06)"
-  battman-red-border: "rgba(255,0,77,0.35)"
-  battman-red-border-soft: "rgba(255,0,77,0.16)"
-  battman-red-border-light: "rgba(255,0,77,0.3)"
-  battman-red-border-strong: "rgba(255,0,77,0.4)"
-  battman-red-bg: "#140006"
-  battman-red-soft-bg: "rgba(255,0,77,0.13)"
+  battman-red: "#ff77a8"
+  battman-red-wash: "rgba(255,119,168,0.06)"
+  battman-red-border: "rgba(255,119,168,0.35)"
+  battman-red-border-soft: "rgba(255,119,168,0.16)"
+  battman-red-border-light: "rgba(255,119,168,0.3)"
+  battman-red-border-strong: "rgba(255,119,168,0.4)"
+  battman-red-bg: "#160a0e"
+  battman-red-soft-bg: "rgba(255,119,168,0.13)"
 
   # ── Darkred ──
-  battman-darkred: "#7e2553"
-  battman-darkred-wash: "rgba(126,37,83,0.06)"
-  battman-darkred-border: "rgba(126,37,83,0.35)"
-  battman-darkred-border-soft: "rgba(126,37,83,0.16)"
-  battman-darkred-border-light: "rgba(126,37,83,0.3)"
-  battman-darkred-border-strong: "rgba(126,37,83,0.4)"
-  battman-darkred-bg: "#0a0307"
-  battman-darkred-soft-bg: "rgba(126,37,83,0.13)"
+  battman-darkred: "#ff6e59"
+  battman-darkred-wash: "rgba(255,110,89,0.06)"
+  battman-darkred-border: "rgba(255,110,89,0.35)"
+  battman-darkred-border-soft: "rgba(255,110,89,0.16)"
+  battman-darkred-border-light: "rgba(255,110,89,0.3)"
+  battman-darkred-border-strong: "rgba(255,110,89,0.4)"
+  battman-darkred-bg: "#160908"
+  battman-darkred-soft-bg: "rgba(255,110,89,0.13)"
 
   # ── Orange ──
   battman-orange: "#ffa300"
@@ -114,44 +120,44 @@
   battman-blue-soft-bg: "rgba(41,173,255,0.13)"
 
   # ── Purple ──
-  battman-purple: "#83769c"
-  battman-purple-wash: "rgba(131,118,156,0.06)"
-  battman-purple-border: "rgba(131,118,156,0.35)"
-  battman-purple-border-soft: "rgba(131,118,156,0.16)"
-  battman-purple-border-light: "rgba(131,118,156,0.3)"
-  battman-purple-border-strong: "rgba(131,118,156,0.4)"
-  battman-purple-bg: "#0a090c"
-  battman-purple-soft-bg: "rgba(131,118,156,0.13)"
+  battman-purple: "#a497c2"
+  battman-purple-wash: "rgba(164,151,194,0.06)"
+  battman-purple-border: "rgba(164,151,194,0.35)"
+  battman-purple-border-soft: "rgba(164,151,194,0.16)"
+  battman-purple-border-light: "rgba(164,151,194,0.3)"
+  battman-purple-border-strong: "rgba(164,151,194,0.4)"
+  battman-purple-bg: "#0e0d11"
+  battman-purple-soft-bg: "rgba(164,151,194,0.13)"
 
   # ── Darkpurple ──
-  battman-darkpurple: "#1d2b53"
-  battman-darkpurple-wash: "rgba(29,43,83,0.06)"
-  battman-darkpurple-border: "rgba(29,43,83,0.35)"
-  battman-darkpurple-border-soft: "rgba(29,43,83,0.16)"
-  battman-darkpurple-border-light: "rgba(29,43,83,0.3)"
-  battman-darkpurple-border-strong: "rgba(29,43,83,0.4)"
-  battman-darkpurple-bg: "#020307"
-  battman-darkpurple-soft-bg: "rgba(29,43,83,0.13)"
+  battman-darkpurple: "#a28879"
+  battman-darkpurple-wash: "rgba(162,136,121,0.06)"
+  battman-darkpurple-border: "rgba(162,136,121,0.35)"
+  battman-darkpurple-border-soft: "rgba(162,136,121,0.16)"
+  battman-darkpurple-border-light: "rgba(162,136,121,0.3)"
+  battman-darkpurple-border-strong: "rgba(162,136,121,0.4)"
+  battman-darkpurple-bg: "#0e0c0a"
+  battman-darkpurple-soft-bg: "rgba(162,136,121,0.13)"
 
   # ── Teal ──
-  battman-teal: "#008751"
-  battman-teal-wash: "rgba(0,135,81,0.06)"
-  battman-teal-border: "rgba(0,135,81,0.35)"
-  battman-teal-border-soft: "rgba(0,135,81,0.16)"
-  battman-teal-border-light: "rgba(0,135,81,0.3)"
-  battman-teal-border-strong: "rgba(0,135,81,0.4)"
-  battman-teal-bg: "#000b06"
-  battman-teal-soft-bg: "rgba(0,135,81,0.13)"
+  battman-teal: "#00b543"
+  battman-teal-wash: "rgba(0,181,67,0.06)"
+  battman-teal-border: "rgba(0,181,67,0.35)"
+  battman-teal-border-soft: "rgba(0,181,67,0.16)"
+  battman-teal-border-light: "rgba(0,181,67,0.3)"
+  battman-teal-border-strong: "rgba(0,181,67,0.4)"
+  battman-teal-bg: "#001006"
+  battman-teal-soft-bg: "rgba(0,181,67,0.13)"
 
   # ── Pink ──
-  battman-pink: "#ff77a8"
-  battman-pink-wash: "rgba(255,119,168,0.06)"
-  battman-pink-border: "rgba(255,119,168,0.35)"
-  battman-pink-border-soft: "rgba(255,119,168,0.16)"
-  battman-pink-border-light: "rgba(255,119,168,0.3)"
-  battman-pink-border-strong: "rgba(255,119,168,0.4)"
-  battman-pink-bg: "#140a0d"
-  battman-pink-soft-bg: "rgba(255,119,168,0.13)"
+  battman-pink: "#ff9d81"
+  battman-pink-wash: "rgba(255,157,129,0.06)"
+  battman-pink-border: "rgba(255,157,129,0.35)"
+  battman-pink-border-soft: "rgba(255,157,129,0.16)"
+  battman-pink-border-light: "rgba(255,157,129,0.3)"
+  battman-pink-border-strong: "rgba(255,157,129,0.4)"
+  battman-pink-bg: "#160e0b"
+  battman-pink-soft-bg: "rgba(255,157,129,0.13)"
 
   # ── Sky ──
   battman-sky: "#29adff"
@@ -166,7 +172,7 @@
   # ── Text ──
   battman-text-bright: "#fff1e8"
   battman-text-muted: "#c2c3c7"
-  battman-text-dim: "#5f574f"
+  battman-text-dim: "#83769c"
 
   # ── Surfaces ──
   battman-surface-card: "#1d2b53"

@@ -1,5 +1,9 @@
 "Battman Hunk":
   # font-version: 1 (2026-09-30) — font-ready (scaffold, commented)
+  # 2027-01-01: readability update, only four colours changed.
+  #   darkred (high prices, highlight): the same dusty rose, light enough to read
+  #   purple: a clearer lilac. red: a touch redder and teal: a touch greener, as they nearly matched
+  #   orange and sky. Everything else is unchanged
   # Palette derived from the "hunk" theme on ohmyposh.dev — warm dusty-rose /
   # coral / gold leads, cool cyan+navy support, bright lime for charging.
   # Same token contract as the other Battman themes; drop-in for Battery Time.
@@ -46,24 +50,24 @@
   accent-color: "var(--battman-amber)"      # gold highlight
 
   # ── Red ──
-  battman-red: "#f26d50"
-  battman-red-wash: "rgba(242,109,80,0.06)"
-  battman-red-border: "rgba(242,109,80,0.35)"
-  battman-red-border-soft: "rgba(242,109,80,0.16)"
-  battman-red-border-light: "rgba(242,109,80,0.3)"
-  battman-red-border-strong: "rgba(242,109,80,0.4)"
-  battman-red-bg: "#150907"
-  battman-red-soft-bg: "rgba(242,109,80,0.13)"
+  battman-red: "#f76e62"
+  battman-red-wash: "rgba(247,110,98,0.06)"
+  battman-red-border: "rgba(247,110,98,0.35)"
+  battman-red-border-soft: "rgba(247,110,98,0.16)"
+  battman-red-border-light: "rgba(247,110,98,0.3)"
+  battman-red-border-strong: "rgba(247,110,98,0.4)"
+  battman-red-bg: "#150908"
+  battman-red-soft-bg: "rgba(247,110,98,0.13)"
 
   # ── Darkred ──
-  battman-darkred: "#c44569"
-  battman-darkred-wash: "rgba(196,69,105,0.06)"
-  battman-darkred-border: "rgba(196,69,105,0.35)"
-  battman-darkred-border-soft: "rgba(196,69,105,0.16)"
-  battman-darkred-border-light: "rgba(196,69,105,0.3)"
-  battman-darkred-border-strong: "rgba(196,69,105,0.4)"
-  battman-darkred-bg: "#110609"
-  battman-darkred-soft-bg: "rgba(196,69,105,0.13)"
+  battman-darkred: "#e67094"
+  battman-darkred-wash: "rgba(230,112,148,0.06)"
+  battman-darkred-border: "rgba(230,112,148,0.35)"
+  battman-darkred-border-soft: "rgba(230,112,148,0.16)"
+  battman-darkred-border-light: "rgba(230,112,148,0.3)"
+  battman-darkred-border-strong: "rgba(230,112,148,0.4)"
+  battman-darkred-bg: "#140a0d"
+  battman-darkred-soft-bg: "rgba(230,112,148,0.13)"
 
   # ── Orange ──
   battman-orange: "#f17c37"
@@ -116,14 +120,14 @@
   battman-blue-soft-bg: "rgba(91,155,213,0.13)"
 
   # ── Purple ──
-  battman-purple: "#83769c"
-  battman-purple-wash: "rgba(131,118,156,0.06)"
-  battman-purple-border: "rgba(131,118,156,0.35)"
-  battman-purple-border-soft: "rgba(131,118,156,0.16)"
-  battman-purple-border-light: "rgba(131,118,156,0.3)"
-  battman-purple-border-strong: "rgba(131,118,156,0.4)"
-  battman-purple-bg: "#0b0a0e"
-  battman-purple-soft-bg: "rgba(131,118,156,0.13)"
+  battman-purple: "#b18ad2"
+  battman-purple-wash: "rgba(177,138,210,0.06)"
+  battman-purple-border: "rgba(177,138,210,0.35)"
+  battman-purple-border-soft: "rgba(177,138,210,0.16)"
+  battman-purple-border-light: "rgba(177,138,210,0.3)"
+  battman-purple-border-strong: "rgba(177,138,210,0.4)"
+  battman-purple-bg: "#0f0c12"
+  battman-purple-soft-bg: "rgba(177,138,210,0.13)"
 
   # ── Darkpurple ──
   battman-darkpurple: "#9d8fbb"
@@ -136,14 +140,14 @@
   battman-darkpurple-soft-bg: "rgba(157,143,187,0.13)"
 
   # ── Teal ──
-  battman-teal: "#89d1dc"
-  battman-teal-wash: "rgba(137,209,220,0.06)"
-  battman-teal-border: "rgba(137,209,220,0.35)"
-  battman-teal-border-soft: "rgba(137,209,220,0.16)"
-  battman-teal-border-light: "rgba(137,209,220,0.3)"
-  battman-teal-border-strong: "rgba(137,209,220,0.4)"
-  battman-teal-bg: "#0c1213"
-  battman-teal-soft-bg: "rgba(137,209,220,0.13)"
+  battman-teal: "#7fd8cf"
+  battman-teal-wash: "rgba(127,216,207,0.06)"
+  battman-teal-border: "rgba(127,216,207,0.35)"
+  battman-teal-border-soft: "rgba(127,216,207,0.16)"
+  battman-teal-border-light: "rgba(127,216,207,0.3)"
+  battman-teal-border-strong: "rgba(127,216,207,0.4)"
+  battman-teal-bg: "#0b1312"
+  battman-teal-soft-bg: "rgba(127,216,207,0.13)"
 
   # ── Pink ──
   battman-pink: "#f78fb3"

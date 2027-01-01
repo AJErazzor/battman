@@ -1,5 +1,9 @@
 "Battman Cyberpunk":
   # font-version: 1 (2026-09-30) — font-ready (scaffold, commented)
+  # 2027-01-01: readability update, only the unreadable or near-duplicate colours changed.
+  #   darkred (high prices, gauge warnings): the original crimson turned up to neon, so it can be read
+  #   purple, darkpurple, sky, text-dim: brighter. teal: greener (it nearly matched blue)
+  #   pink: bubblegum (it nearly matched red). Surfaces, yellow, green, blue, orange, amber, red unchanged
   # Neon-on-black synthwave/cyberpunk. Same token names + derived-shade formula as Battman OG.
   mode: "dark"
   # ── THEME FONT (optional) ── uncomment the lines below + pick a font to enable it.
@@ -54,14 +58,14 @@
   battman-red-soft-bg: "rgba(255,56,100,0.13)"
 
   # ── Darkred ──
-  battman-darkred: "#a4133c"
-  battman-darkred-wash: "rgba(164,19,60,0.06)"
-  battman-darkred-border: "rgba(164,19,60,0.35)"
-  battman-darkred-border-soft: "rgba(164,19,60,0.16)"
-  battman-darkred-border-light: "rgba(164,19,60,0.3)"
-  battman-darkred-border-strong: "rgba(164,19,60,0.4)"
-  battman-darkred-bg: "#0d0205"
-  battman-darkred-soft-bg: "rgba(164,19,60,0.13)"
+  battman-darkred: "#ff4a92"
+  battman-darkred-wash: "rgba(255,74,146,0.06)"
+  battman-darkred-border: "rgba(255,74,146,0.35)"
+  battman-darkred-border-soft: "rgba(255,74,146,0.16)"
+  battman-darkred-border-light: "rgba(255,74,146,0.3)"
+  battman-darkred-border-strong: "rgba(255,74,146,0.4)"
+  battman-darkred-bg: "#16060d"
+  battman-darkred-soft-bg: "rgba(255,74,146,0.13)"
 
   # ── Orange ──
   battman-orange: "#ff6c11"
@@ -114,59 +118,59 @@
   battman-blue-soft-bg: "rgba(0,229,255,0.13)"
 
   # ── Purple ──
-  battman-purple: "#b14aed"
-  battman-purple-wash: "rgba(177,74,237,0.06)"
-  battman-purple-border: "rgba(177,74,237,0.35)"
-  battman-purple-border-soft: "rgba(177,74,237,0.16)"
-  battman-purple-border-light: "rgba(177,74,237,0.3)"
-  battman-purple-border-strong: "rgba(177,74,237,0.4)"
-  battman-purple-bg: "#0e0613"
-  battman-purple-soft-bg: "rgba(177,74,237,0.13)"
+  battman-purple: "#bd63f5"
+  battman-purple-wash: "rgba(189,99,245,0.06)"
+  battman-purple-border: "rgba(189,99,245,0.35)"
+  battman-purple-border-soft: "rgba(189,99,245,0.16)"
+  battman-purple-border-light: "rgba(189,99,245,0.3)"
+  battman-purple-border-strong: "rgba(189,99,245,0.4)"
+  battman-purple-bg: "#100915"
+  battman-purple-soft-bg: "rgba(189,99,245,0.13)"
 
   # ── Darkpurple ──
-  battman-darkpurple: "#3a0ca3"
-  battman-darkpurple-wash: "rgba(58,12,163,0.06)"
-  battman-darkpurple-border: "rgba(58,12,163,0.35)"
-  battman-darkpurple-border-soft: "rgba(58,12,163,0.16)"
-  battman-darkpurple-border-light: "rgba(58,12,163,0.3)"
-  battman-darkpurple-border-strong: "rgba(58,12,163,0.4)"
-  battman-darkpurple-bg: "#05010d"
-  battman-darkpurple-soft-bg: "rgba(58,12,163,0.13)"
+  battman-darkpurple: "#a996ff"
+  battman-darkpurple-wash: "rgba(169,150,255,0.06)"
+  battman-darkpurple-border: "rgba(169,150,255,0.35)"
+  battman-darkpurple-border-soft: "rgba(169,150,255,0.16)"
+  battman-darkpurple-border-light: "rgba(169,150,255,0.3)"
+  battman-darkpurple-border-strong: "rgba(169,150,255,0.4)"
+  battman-darkpurple-bg: "#0f0d16"
+  battman-darkpurple-soft-bg: "rgba(169,150,255,0.13)"
 
   # ── Teal ──
-  battman-teal: "#05d9e8"
-  battman-teal-wash: "rgba(5,217,232,0.06)"
-  battman-teal-border: "rgba(5,217,232,0.35)"
-  battman-teal-border-soft: "rgba(5,217,232,0.16)"
-  battman-teal-border-light: "rgba(5,217,232,0.3)"
-  battman-teal-border-strong: "rgba(5,217,232,0.4)"
-  battman-teal-bg: "#001113"
-  battman-teal-soft-bg: "rgba(5,217,232,0.13)"
+  battman-teal: "#1fc7b0"
+  battman-teal-wash: "rgba(31,199,176,0.06)"
+  battman-teal-border: "rgba(31,199,176,0.35)"
+  battman-teal-border-soft: "rgba(31,199,176,0.16)"
+  battman-teal-border-light: "rgba(31,199,176,0.3)"
+  battman-teal-border-strong: "rgba(31,199,176,0.4)"
+  battman-teal-bg: "#03110f"
+  battman-teal-soft-bg: "rgba(31,199,176,0.13)"
 
   # ── Pink ──
-  battman-pink: "#ff2a6d"
-  battman-pink-wash: "rgba(255,42,109,0.06)"
-  battman-pink-border: "rgba(255,42,109,0.35)"
-  battman-pink-border-soft: "rgba(255,42,109,0.16)"
-  battman-pink-border-light: "rgba(255,42,109,0.3)"
-  battman-pink-border-strong: "rgba(255,42,109,0.4)"
-  battman-pink-bg: "#140309"
-  battman-pink-soft-bg: "rgba(255,42,109,0.13)"
+  battman-pink: "#ff7fd4"
+  battman-pink-wash: "rgba(255,127,212,0.06)"
+  battman-pink-border: "rgba(255,127,212,0.35)"
+  battman-pink-border-soft: "rgba(255,127,212,0.16)"
+  battman-pink-border-light: "rgba(255,127,212,0.3)"
+  battman-pink-border-strong: "rgba(255,127,212,0.4)"
+  battman-pink-bg: "#160b12"
+  battman-pink-soft-bg: "rgba(255,127,212,0.13)"
 
   # ── Sky ──
-  battman-sky: "#7b61ff"
-  battman-sky-wash: "rgba(123,97,255,0.06)"
-  battman-sky-border: "rgba(123,97,255,0.35)"
-  battman-sky-border-soft: "rgba(123,97,255,0.16)"
-  battman-sky-border-light: "rgba(123,97,255,0.3)"
-  battman-sky-border-strong: "rgba(123,97,255,0.4)"
-  battman-sky-bg: "#0a0814"
-  battman-sky-soft-bg: "rgba(123,97,255,0.13)"
+  battman-sky: "#8871ff"
+  battman-sky-wash: "rgba(136,113,255,0.06)"
+  battman-sky-border: "rgba(136,113,255,0.35)"
+  battman-sky-border-soft: "rgba(136,113,255,0.16)"
+  battman-sky-border-light: "rgba(136,113,255,0.3)"
+  battman-sky-border-strong: "rgba(136,113,255,0.4)"
+  battman-sky-bg: "#0c0a16"
+  battman-sky-soft-bg: "rgba(136,113,255,0.13)"
 
   # ── Text ──
   battman-text-bright: "#f2f0ff"
   battman-text-muted: "#8b7fb5"
-  battman-text-dim: "#322a55"
+  battman-text-dim: "#665a9c"
 
   # ── Surfaces ──
   battman-surface-card: "#14122b"

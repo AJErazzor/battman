@@ -85,7 +85,7 @@ class BattmanCostChartCard extends BattmanCardBase {
       color: var(--secondary-text-color); font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer;
       -webkit-tap-highlight-color: transparent; transition: background .12s ease, border-color .12s ease, color .12s ease; }
     .pill:hover { color: var(--primary-text-color); }
-    .pill.active { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
+    .pill.active { background: var(--primary-color); border-color: var(--primary-color); color: var(--battman-pill-text, var(--card-background-color, #fff)); }
     .dates { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
     .dates label { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--secondary-text-color); }
     .dates input[type="date"] { background: var(--primary-background-color); color: var(--primary-text-color);

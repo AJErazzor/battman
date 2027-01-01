@@ -1,5 +1,9 @@
 "Battman Mirage":
   # font-version: 1 (2026-09-30) — font-ready (scaffold, commented)
+  # 2027-01-01: readability update, only the unreadable colours changed.
+  #   darkred (high prices, gauge warnings): readable dusty clay; the clay is deliberate, don't turn it red
+  #   red (e.g. Drain): readable desert red. orange, blue, teal, purple, darkpurple, text-dim: lightened
+  #   Surfaces, amber, yellow, green, pink and sky are unchanged
   # Desert/Southwest theme. Sourced from real southwest palette sets
   # (eggradients.com / icolorpalette.com terracotta+turquoise+sand combos)
   # -- same token names and derived-shade formula as Battman OG so existing
@@ -53,34 +57,34 @@
   accent-color: "var(--battman-blue)"
 
   # ── Red ──
-  battman-red: "#9a3b3b"
-  battman-red-wash: "rgba(154,59,59,0.06)"
-  battman-red-border: "rgba(154,59,59,0.35)"
-  battman-red-border-soft: "rgba(154,59,59,0.16)"
-  battman-red-border-light: "rgba(154,59,59,0.3)"
-  battman-red-border-strong: "rgba(154,59,59,0.4)"
-  battman-red-bg: "#0c0505"
-  battman-red-soft-bg: "rgba(154,59,59,0.13)"
+  battman-red: "#d8635c"
+  battman-red-wash: "rgba(216,99,92,0.06)"
+  battman-red-border: "rgba(216,99,92,0.35)"
+  battman-red-border-soft: "rgba(216,99,92,0.16)"
+  battman-red-border-light: "rgba(216,99,92,0.3)"
+  battman-red-border-strong: "rgba(216,99,92,0.4)"
+  battman-red-bg: "#130908"
+  battman-red-soft-bg: "rgba(216,99,92,0.13)"
 
   # ── Darkred ──
-  battman-darkred: "#6b3a2c"
-  battman-darkred-wash: "rgba(107,58,44,0.06)"
-  battman-darkred-border: "rgba(107,58,44,0.35)"
-  battman-darkred-border-soft: "rgba(107,58,44,0.16)"
-  battman-darkred-border-light: "rgba(107,58,44,0.3)"
-  battman-darkred-border-strong: "rgba(107,58,44,0.4)"
-  battman-darkred-bg: "#090504"
-  battman-darkred-soft-bg: "rgba(107,58,44,0.13)"
+  battman-darkred: "#b57d63"
+  battman-darkred-wash: "rgba(181,125,99,0.06)"
+  battman-darkred-border: "rgba(181,125,99,0.35)"
+  battman-darkred-border-soft: "rgba(181,125,99,0.16)"
+  battman-darkred-border-light: "rgba(181,125,99,0.3)"
+  battman-darkred-border-strong: "rgba(181,125,99,0.4)"
+  battman-darkred-bg: "#100b09"
+  battman-darkred-soft-bg: "rgba(181,125,99,0.13)"
 
   # ── Orange ──
-  battman-orange: "#d1603d"
-  battman-orange-wash: "rgba(209,96,61,0.06)"
-  battman-orange-border: "rgba(209,96,61,0.35)"
-  battman-orange-border-soft: "rgba(209,96,61,0.16)"
-  battman-orange-border-light: "rgba(209,96,61,0.3)"
-  battman-orange-border-strong: "rgba(209,96,61,0.4)"
-  battman-orange-bg: "#110805"
-  battman-orange-soft-bg: "rgba(209,96,61,0.13)"
+  battman-orange: "#da6a42"
+  battman-orange-wash: "rgba(218,106,66,0.06)"
+  battman-orange-border: "rgba(218,106,66,0.35)"
+  battman-orange-border-soft: "rgba(218,106,66,0.16)"
+  battman-orange-border-light: "rgba(218,106,66,0.3)"
+  battman-orange-border-strong: "rgba(218,106,66,0.4)"
+  battman-orange-bg: "#130906"
+  battman-orange-soft-bg: "rgba(218,106,66,0.13)"
 
   # ── Amber ──
   battman-amber: "#d98c4a"
@@ -113,44 +117,44 @@
   battman-green-soft-bg: "rgba(156,175,136,0.13)"
 
   # ── Blue ──
-  battman-blue: "#3d6f8e"
-  battman-blue-wash: "rgba(61,111,142,0.06)"
-  battman-blue-border: "rgba(61,111,142,0.35)"
-  battman-blue-border-soft: "rgba(61,111,142,0.16)"
-  battman-blue-border-light: "rgba(61,111,142,0.3)"
-  battman-blue-border-strong: "rgba(61,111,142,0.4)"
-  battman-blue-bg: "#050a0c"
-  battman-blue-soft-bg: "rgba(61,111,142,0.13)"
+  battman-blue: "#5b97bb"
+  battman-blue-wash: "rgba(91,151,187,0.06)"
+  battman-blue-border: "rgba(91,151,187,0.35)"
+  battman-blue-border-soft: "rgba(91,151,187,0.16)"
+  battman-blue-border-light: "rgba(91,151,187,0.3)"
+  battman-blue-border-strong: "rgba(91,151,187,0.4)"
+  battman-blue-bg: "#080d10"
+  battman-blue-soft-bg: "rgba(91,151,187,0.13)"
 
   # ── Purple ──
-  battman-purple: "#8e7aa8"
-  battman-purple-wash: "rgba(142,122,168,0.06)"
-  battman-purple-border: "rgba(142,122,168,0.35)"
-  battman-purple-border-soft: "rgba(142,122,168,0.16)"
-  battman-purple-border-light: "rgba(142,122,168,0.3)"
-  battman-purple-border-strong: "rgba(142,122,168,0.4)"
-  battman-purple-bg: "#0c0a0e"
-  battman-purple-soft-bg: "rgba(142,122,168,0.13)"
+  battman-purple: "#a08cbb"
+  battman-purple-wash: "rgba(160,140,187,0.06)"
+  battman-purple-border: "rgba(160,140,187,0.35)"
+  battman-purple-border-soft: "rgba(160,140,187,0.16)"
+  battman-purple-border-light: "rgba(160,140,187,0.3)"
+  battman-purple-border-strong: "rgba(160,140,187,0.4)"
+  battman-purple-bg: "#0e0c10"
+  battman-purple-soft-bg: "rgba(160,140,187,0.13)"
 
   # ── Darkpurple ──
-  battman-darkpurple: "#5c3a4e"
-  battman-darkpurple-wash: "rgba(92,58,78,0.06)"
-  battman-darkpurple-border: "rgba(92,58,78,0.35)"
-  battman-darkpurple-border-soft: "rgba(92,58,78,0.16)"
-  battman-darkpurple-border-light: "rgba(92,58,78,0.3)"
-  battman-darkpurple-border-strong: "rgba(92,58,78,0.4)"
-  battman-darkpurple-bg: "#070506"
-  battman-darkpurple-soft-bg: "rgba(92,58,78,0.13)"
+  battman-darkpurple: "#b07aa3"
+  battman-darkpurple-wash: "rgba(176,122,163,0.06)"
+  battman-darkpurple-border: "rgba(176,122,163,0.35)"
+  battman-darkpurple-border-soft: "rgba(176,122,163,0.16)"
+  battman-darkpurple-border-light: "rgba(176,122,163,0.3)"
+  battman-darkpurple-border-strong: "rgba(176,122,163,0.4)"
+  battman-darkpurple-bg: "#0f0a0e"
+  battman-darkpurple-soft-bg: "rgba(176,122,163,0.13)"
 
-  # ── Teal ──  (turquoise from the desert source set (shares the blue hue))
-  battman-teal: "#008c8c"
-  battman-teal-wash: "rgba(0,140,140,0.06)"
-  battman-teal-border: "rgba(0,140,140,0.35)"
-  battman-teal-border-soft: "rgba(0,140,140,0.16)"
-  battman-teal-border-light: "rgba(0,140,140,0.3)"
-  battman-teal-border-strong: "rgba(0,140,140,0.4)"
-  battman-teal-bg: "#010b0b"
-  battman-teal-soft-bg: "rgba(0,140,140,0.13)"
+  # ── Teal ──  (turquoise)
+  battman-teal: "#17a5a2"
+  battman-teal-wash: "rgba(23,165,162,0.06)"
+  battman-teal-border: "rgba(23,165,162,0.35)"
+  battman-teal-border-soft: "rgba(23,165,162,0.16)"
+  battman-teal-border-light: "rgba(23,165,162,0.3)"
+  battman-teal-border-strong: "rgba(23,165,162,0.4)"
+  battman-teal-bg: "#020e0e"
+  battman-teal-soft-bg: "rgba(23,165,162,0.13)"
 
   # ── Pink ──  (dusty rose from the desert source set (shares the purple hue))
   battman-pink: "#c08497"
@@ -162,7 +166,7 @@
   battman-pink-bg: "#0f0b0c"
   battman-pink-soft-bg: "rgba(192,132,151,0.13)"
 
-  # ── Sky ──  (reuse: desert has no sky -> in-palette sage)
+  # ── Sky ──  (pale desert sky)
   battman-sky: "#8db4c8"
   battman-sky-wash: "rgba(141,180,200,0.06)"
   battman-sky-border: "rgba(141,180,200,0.35)"
@@ -175,7 +179,7 @@
   # ── Text ──
   battman-text-bright: "#f4e1d2"
   battman-text-muted: "#c2a68e"
-  battman-text-dim: "#7a5c47"
+  battman-text-dim: "#8a6c56"
 
   # ── Surfaces ──
   battman-surface-card: "#1a1210"

@@ -169,6 +169,7 @@
   # ── Surfaces ──
   battman-surface-card: "#aebca0"
   battman-surface-popup: "#9aa98a"
+  battman-pill-text: "#ffffff"   # selected pills: white, as this theme's pills are dark
 
   # ── Structural ──
   battman-border-neutral: "#7c8570"

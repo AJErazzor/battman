@@ -69,7 +69,8 @@ update, so don't edit them.
 **Your own themes** go in `config/themes/battman/custom/`. Battman never touches
 that folder, not on update and not when Battman is removed. The Theme studio's
 **Save to HA** button writes there for you (admins only) and reloads themes.
-Names must start with `Battman `, and can't be the name of a theme Battman ships. Battman themes define `--battman-*` colours.
+Names must start with `Battman `, and can't be the name of a theme Battman ships. Battman themes define `--battman-*` colours. The text on a
+selected pill (5d, 8h, …) is the card's background colour; set `battman-pill-text` in a theme to use another.
 
 ## The Battman dashboard
 
