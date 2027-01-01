@@ -406,7 +406,7 @@ The **Drain Battery** override runs the house off the battery with the solar off
    <!-- guide:show view="power" popup="Overrides" target="SOC %" until="next" say="Type the level to drain to" -->
 4. In **PRICE ¢**, type the buy price to drain below. Drain Battery needs a price.
    <!-- guide:show view="power" popup="Overrides" target="PRICE ¢" until="next" say="Type the price to drain below" -->
-5. **Drain instead of House Party** (**Plughole**): tap it to keep draining when the buy price goes negative, instead of Battman switching to House Party. Otherwise leave it.
+5. **Plughole** (**Keep draining at negative prices**): tap it to keep draining when the buy price goes negative, to make room to buy at the **Buy Override**'s negative price. It does nothing unless the Buy Override has one. Otherwise leave it.
    <!-- guide:show view="power" popup="Overrides" target="id:ph4" until="next" say="Plughole, if you want it" -->
 6. To limit how long it lasts, tap a time under **Start for** or **Run until**. Or leave it.
    <!-- guide:show view="power" popup="Overrides" target="id:tb4" until="next" say="Choose how long, or leave it" -->

@@ -35,7 +35,10 @@ variables:
            pre ~ 'SOC': o.get('soc', 0) | float(0),
            pre ~ 'Price': o.get('price', 0) | float(0),
            pre ~ 'AllowReset': not (o.get('allowReset') is false) }) %}
-    {% endfor %} {% set n = v.get('net', {}) %} {% set side = 'buy' if n.get('side') == 'buy' else 'sell' %} {% set price = n.get('price', 0) | float(0) %} {% set ns.d = dict(ns.d,
+    {% endfor %}
+    {# Plughole belongs to Drain: off unless the scene's Drain was saved with it on #}
+    {% set ns.d = dict(ns.d, drainBatteryPlughole=(v.get('drain', {}).get('plughole', false) | bool(false))) %}
+    {% set n = v.get('net', {}) %} {% set side = 'buy' if n.get('side') == 'buy' else 'sell' %} {% set price = n.get('price', 0) | float(0) %} {% set ns.d = dict(ns.d,
          netTargetSellPrice=(price if n and side == 'sell' else 0),
          netTargetBuyPrice=(price if n and side == 'buy' else 0)) %}
     {{ ns.d }}
@@ -73,6 +76,7 @@ sequence:
     drainBatterySOC: '{{ d.drainBatterySOC }}'
     drainBatteryPrice: '{{ d.drainBatteryPrice }}'
     drainBatteryAllowReset: '{{ d.drainBatteryAllowReset }}'
+    drainBatteryPlughole: '{{ d.drainBatteryPlughole }}'
     netTargetSellPrice: '{{ d.netTargetSellPrice }}'
     netTargetBuyPrice: '{{ d.netTargetBuyPrice }}'
 - if:

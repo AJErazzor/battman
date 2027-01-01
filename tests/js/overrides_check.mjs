@@ -123,6 +123,20 @@ const O = (id) => CORE.OVERRIDES.find((o) => o.id === id);
   w = world({ overridePresets: [{ name: "P1", timer: 3600, values: { buy: { soc: 65, price: 7, allowReset: false } } }] });
   C.openEdit(O("buy"), {}); d = lastDlg; d.querySelectorAll("[data-preset]")[0].click();
   T("popup: preset applied", [w.ev(), w.calls.length], [[{ action: "SetAttribute", buyOverrideSOC: 65, buyOverridePrice: 7, buyOverrideAllowReset: false }], 1]);
+  // the read-back follows the Plughole switch before anything is saved
+  w = world({ buyOverridePrice: -5 }); C.openEdit(O("drain"), {}); d = lastDlg; d.querySelector("#s").value = "50"; d.querySelector("#p").value = "100"; d.querySelector("#s").ls.input();
+  const said = () => (d.querySelector("#rb").innerHTML.match(/but not negative|even negative/) || [""])[0];
+  const before = said(); d.querySelector("#ph").click();
+  T("popup: the read-back follows the Plughole switch", [before, said(), w.ev().length], ["but not negative", "even negative", 0]);
+  // Drain presets keep Plughole, and applying one always sets it on or off
+  const drainPreset = (x) => ({ overridePresets: [{ name: "D", timer: 0, values: { drain: { soc: 50, price: 100, allowReset: true, ...x } } }] });
+  const appliedPlug = (attrs) => { w = world(attrs); C.openEdit(O("drain"), {}); lastDlg.querySelectorAll("[data-preset]")[0].click(); return w.ev()[0].drainBatteryPlughole; };
+  T("popup: drain preset with Plughole turns it on", appliedPlug(drainPreset({ plughole: true })), true);
+  T("popup: drain preset without Plughole turns it off", appliedPlug({ ...drainPreset({ plughole: false }), drainBatteryPlughole: true }), false);
+  T("popup: drain preset from before Plughole was saved turns it off", appliedPlug({ ...drainPreset({}), drainBatteryPlughole: true }), false);
+  w = world(); C.openEdit(O("drain"), {}); d = lastDlg; d.querySelector("#s").value = "50"; d.querySelector("#p").value = "100"; d.querySelector("#ph").click();
+  d.querySelector("#saveopen").click(); d.querySelector("#nm").value = "Plug It"; d.querySelector("#saveok").click();
+  T("popup: drain preset saved with Plughole", w.ev()[0].overridePresets.slice(-1)[0].values, { drain: { soc: 50, price: 100, allowReset: true, plughole: true } });
   w = world(); C.openEdit(O("any"), {}); d = lastDlg; d.querySelector("#s").value = "90"; d.querySelector("#p").value = "12"; d.querySelector("#s").ls.input();
   // Read-back line: says what the engine will do with the typed values (no live cost figures)
   T("popup: Buy Anytime read-back", /below.*90%.*12¢ or less.*Not during peak/.test(d.querySelector("#rb").innerHTML.replace(/<[^>]+>/g, "")), true);
@@ -259,6 +273,23 @@ const O = (id) => CORE.OVERRIDES.find((o) => o.id === id);
   T("cc: Buy Anytime calculator", /Buy under/.test(d.querySelector("#cx-any").innerHTML), true);
   const rEl = toggleEl("rt"); elClick(d, rEl); T("cc: No Reset toggle", [rEl.attrs["data-on"], rEl.innerHTML.includes("ON")], ["1", true]);
   const pEl = toggleEl("pht"); elClick(d, pEl); T("cc: Plughole toggle", pEl.attrs["data-on"], "1");
+  ({ w, d } = open({ buyOverridePrice: -5 })); click(d, { a: "toggle", i: "4" }); d.querySelector("#s4").value = "50"; d.querySelector("#p4").value = "100";
+  const ph4 = d.querySelector("#ph4"); ph4.dataset = { a: "pht" }; ph4.attrs["data-on"] = "0"; elClick(d, ph4);
+  T("cc: the read-back follows the Plughole switch", [/even negative/.test(d.querySelector("#rb4").innerHTML), w.ev().length], [true, 0]);
+  // Drain and Plughole in presets and scenes
+  const DP = { overridePresets: [{ name: "Plug It", timer: 0, values: { drain: { soc: 50, price: 100, allowReset: true, plughole: true } } }] };
+  ({ w, d } = open(DP)); click(d, { a: "apply", pi: "0" });
+  T("cc: a drain chip sends Plughole", w.ev(), [{ action: "SetAttribute", drainBatterySOC: 50, drainBatteryPrice: 100, drainBatteryAllowReset: true, drainBatteryPlughole: true }]);
+  ({ w, d } = open({ sellOverrideSOC: 50, drainBatteryPrice: 10, drainBatteryPlughole: true })); click(d, { a: "saveopen" });
+  T("cc: Will save names Plughole", html(d).includes("10.0¢ · Plughole"), true);
+  d.querySelector("#nm").value = "S"; click(d, { a: "saveok" });
+  T("cc: a scene saves Plughole on Drain only", w.ev()[0].overridePresets.slice(-1)[0].values,
+    { sell: { soc: 50, price: 0, allowReset: true }, drain: { soc: 0, price: 10, allowReset: true, plughole: true } });
+  ({ w, d } = open()); click(d, { a: "toggle", i: "4" }); d.querySelector("#s4").value = "50"; d.querySelector("#ph4").attrs["data-on"] = "1";
+  click(d, { a: "panelsave", i: "4" }); d.querySelector("#ph4").attrs["data-on"] = "0"; click(d, { a: "savecancel" });
+  T("cc: Cancel brings back Plughole", d.querySelector("#ph4").attrs["data-on"], "1");
+  click(d, { a: "panelsave", i: "4" }); d.querySelector("#nm").value = "P"; click(d, { a: "saveok" });
+  T("cc: panel Save keeps Plughole", w.ev()[0].overridePresets.slice(-1)[0].values.drain.plughole, true);
 }
 
 // ---- 5. the card itself: starting, redrawing, the strip / row / timer gestures ----
@@ -323,6 +354,7 @@ const O = (id) => CORE.OVERRIDES.find((o) => o.id === id);
     ["Buy Override: up to 1% · max -9¢", "Runs: 30 min"]);
   T("preview: a net target chip on its own (not armable)", rows({ name: "Net 2", values: { net: { side: "sell", price: 2 } } }, false),
     ["Net Target: Sell target $2.00", "Runs: until target met"]);
+  T("preview: drain with Plughole says so", rows({ name: "d", values: { drain: { soc: 20, price: 10, plughole: true } } }, false)[1], "Plughole: Keep draining at negative prices");
   T("preview: drain is a max price", rows({ name: "d", values: { drain: { soc: 20, price: 10 } } }, false)[0], "Drain Battery: down to 20% · max 10¢");
 
   const presets = [
@@ -387,6 +419,23 @@ const O = (id) => CORE.OVERRIDES.find((o) => o.id === id);
 }
 
 // ---- 6. the shared pieces ----
+// the Drain row: preset name, Plughole border, no money figure
+{
+  const SET = { drainBatterySOC: 50, drainBatteryPrice: 100, drainBatteryPlughole: true, buyOverridePrice: -5 };
+  const preset = (name, x) => ({ name, values: { drain: { soc: 50, price: 100, allowReset: true, ...x } } });
+  const plain = preset("Just Drain", { plughole: false }), plug = preset("Plug It", { plughole: true }), old = preset("Old", {});
+  const drainRow = (attrs) => { const w = world(attrs); return CORE.rowHtml(O("drain"), w.st[PE].attributes, w.st, E); };
+  const named = (attrs, ...overridePresets) => (drainRow({ ...SET, ...attrs, overridePresets }).match(/JUST DRAIN|PLUG IT|OLD|PLUGHOLE/) || [""])[0];
+  T("drain row: the preset whose Plughole matches, on", named({}, plain, plug), "PLUG IT");
+  T("drain row: the preset whose Plughole matches, off", named({ drainBatteryPlughole: false }, plug, plain), "JUST DRAIN");
+  T("drain row: no name when Plughole differs", named({ drainBatteryPlughole: false }, plug), "");
+  T("drain row: an old preset counts as Plughole off", [named({}, old), named({ drainBatteryPlughole: false }, old)], ["", "OLD"]);
+  T("drain row: no money figure", /COST|\$/.test(drainRow(SET)), false);
+  T("drain row: border only when Plughole can act", [SET, { ...SET, drainBatteryPrice: 0 }, { ...SET, drainBatterySOC: 100 }, { ...SET, buyOverridePrice: 0 }].map((a) => drainRow(a).includes("1.5px solid")), [true, false, false, false]);
+  T("drain row: NO DRAINING is not hidden by Plughole", drainRow({ ...SET, drainBatterySOC: 100 }).includes("NO DRAINING"), true);
+  T("strip chip follows the same rule", [SET, { ...SET, drainBatterySOC: 0 }, { ...SET, drainBatteryPrice: 0 }, { ...SET, drainBatterySOC: 100 }, { ...SET, drainBatteryPlughole: false }, { ...SET, buyOverridePrice: 8 }]
+    .map((a) => { const w = world(a); return CORE.stripHtml(w.st[PE].attributes, w.st, E).includes(">Plughole<"); }), [true, true, false, false, false, false]);
+}
 T("core: five overrides, in the dock's order", CORE.OVERRIDES.map((o) => o.id), ["sell", "sellsolar", "buy", "any", "drain"]);
 T("core: only Buy takes a negative price", CORE.OVERRIDES.filter((o) => o.allowNegative).map((o) => o.id), ["buy"]);
 
@@ -406,7 +455,12 @@ T("core: only Buy takes a negative price", CORE.OVERRIDES.filter((o) => o.allowN
     /Ignored while Buy Override is on\.$/.test(rbText("any", 80, 8, { buyOverrideSOC: 1, buyOverridePrice: 0 })), true);
   T("core rb: Buy Anytime without a Buy Override has no warning",
     /Ignored/.test(rbText("any", 80, 8, {})), false);
-  T("core rb: SOC Curve wording", rbText("drain", 0, 10, {}), "Drain battery to SOC Curve while buy price is under 10¢.");
+  T("core rb: SOC Curve wording", rbText("drain", 0, 10, {}), "Drains to SOC Curve when buy is under 10¢, but not negative.");
+  T("core rb: drain with Plughole off", rbText("drain", 50, 100, { buyOverridePrice: -5 }), "Drains above 50% when buy is under 100¢, but not negative.");
+  T("core rb: drain with Plughole and a negative Buy Override", rbText("drain", 50, 100, { drainBatteryPlughole: true, buyOverridePrice: -5 }),
+    "Drains above 50% when buy is under 100¢, even negative, to make room to buy at −5¢.");
+  T("core rb: Plughole without a negative Buy Override warns", rbText("drain", 50, 100, { drainBatteryPlughole: true, buyOverridePrice: 8 }),
+    "Drains above 50% when buy is under 100¢. Plughole does nothing without a negative Buy Override.");
   T("core rb: both blank", rbText("sell", 0, 0, {}), "Off. The Curves decide.");
 }
 

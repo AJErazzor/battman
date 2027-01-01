@@ -25,7 +25,7 @@ export const OVERRIDES = [
     reset: "buyAnytimeAllowReset", pin: "buyAnytimePinned", dir: "up", money: "COST", specialAt: 0, specialDesc: "",
     socLabel: "Up to %", priceLabel: "At or below ¢" },
   { id: "drain", name: "Drain Battery", helpSoc: "Fixed battery level to drain down to — the house runs off the battery with solar off until this level, then the override clears.", helpPrice: "Only drain while the buy price is below this value. Needed: without a price, Drain does nothing.", label: "DRAIN<br>BATTERY", hue: "red", soc: "drainBatterySOC", price: "drainBatteryPrice",
-    reset: "drainBatteryAllowReset", pin: "drainBatteryPinned", dir: "down", money: "COST", specialAt: 100, specialDesc: "NO DRAINING",
+    reset: "drainBatteryAllowReset", pin: "drainBatteryPinned", dir: "down", money: "", specialAt: 100, specialDesc: "NO DRAINING",
     socLabel: "Down to %", priceLabel: "Buy below ¢" },
 ];
 export const colours = (o) => {
@@ -46,6 +46,37 @@ export const isOn = (o, a) => {
   const soc = num(a[o.soc]), price = num(a[o.price]);
   return soc > 0 || price > 0 || (!!o.allowNegative && price < 0);
 };
+
+// ── Plughole (keep draining at negative prices) ──────────────────────────────────────────────
+// The switch's words, also used by the hold preview.
+export const PLUG_TEXT = "Keep draining at negative prices";
+// Can Plughole do anything? The engine only drains with a buy price set, and a Drain SOC of 100 means no draining.
+// It also needs a negative Buy Override price to wait for: without one the engine charges at any negative price.
+// The strip's chip and the Drain row's border both use this, so they always agree.
+export const plugReady = (a) => isTrue(a.drainBatteryPlughole)
+  && num(a.drainBatteryPrice) > 0
+  && num(a.drainBatterySOC) < 100
+  && num(a.buyOverridePrice) < 0;
+
+// ── presets: one override's saved values ─────────────────────────────────────────────────────
+// What gets saved for an override. Drain also keeps its Plughole switch.
+export const presetValue = (o, soc, price, locked, plug) => {
+  const x = { soc, price, allowReset: !locked };
+  if (o.id === "drain") x.plughole = !!plug;
+  return x;
+};
+// The settings to send when a saved value is applied. A Drain preset with no Plughole value (saved before presets
+// kept it) turns Plughole off, so a preset always gives the same result.
+export const presetAttrs = (o, x = {}) => {
+  const d = { [o.soc]: num(x.soc), [o.price]: num(x.price), [o.reset]: !isFalse(x.allowReset) };
+  if (o.id === "drain") d.drainBatteryPlughole = isTrue(x.plughole);
+  return d;
+};
+// Is this saved value exactly what the override is set to now?
+const presetMatches = (o, x, a) => num(x.soc) === num(a[o.soc])
+  && num(x.price) === num(a[o.price])
+  && isFalse(x.allowReset) === isFalse(a[o.reset])
+  && (o.id !== "drain" || isTrue(x.plughole) === isTrue(a.drainBatteryPlughole));
 
 // What a saved preset (a scene or a single-override chip) does, as rows for the press-and-hold preview:
 // [{ c: colour, n: name, v: value }]. One row per override, the Net Target, Overnight (scenes that can be armed:
@@ -74,6 +105,7 @@ export function presetRows(p, armed) {
       val = parts.join(" · ");
     }
     rows.push({ c: colours(o).c, n: o.name, v: val });
+    if (o.id === "drain" && isTrue(x.plughole)) rows.push({ c: colours(o).c, n: "Plughole", v: PLUG_TEXT });
   });
   const net = v.net;
   if (net) {
@@ -156,8 +188,7 @@ export function stripHtml(a, states, E) {
       + `<span style="font-size:10px;font-weight:800;color:var(--battman-blue);flex:none">00:01</span></div>`
     : "";
 
-  const plugOn = isTrue(a.drainBatteryPlughole) && (num(a.drainBatterySOC) > 0 || num(a.drainBatteryPrice) > 0);
-  const plugChip = plugOn
+  const plugChip = plugReady(a)
     ? `<div style="display:flex;align-items:center;gap:4px;height:24px;padding:0 8px;border-radius:12px;flex:none;background:var(--battman-red-soft-bg);border:1px solid var(--battman-red)">`
       + `<span style="font-size:10px;font-weight:800;letter-spacing:0.06em;text-transform:uppercase;color:var(--battman-red);white-space:nowrap">Plughole</span></div>`
     : "";
@@ -220,7 +251,8 @@ export function readbackHtml(o, soc, price, a = {}) {
   const b = (t) => `<b style="color:${K.c}">${t}</b>`;
   const warn = (t) => `<b style="color:var(--battman-amber)">${t}</b>`;
   const S = soc.toFixed(0) + "%";
-  const P = (price < 0 ? "−" : "") + parseFloat(Math.abs(price).toFixed(2)) + "¢";
+  const priceText = (v) => (v < 0 ? "−" : "") + parseFloat(Math.abs(v).toFixed(2)) + "¢";
+  const P = priceText(price);
   const hasS = soc > 0;
   const hasP = price > 0;
 
@@ -273,8 +305,12 @@ export function readbackHtml(o, soc, price, a = {}) {
   if (o.id === "drain") {
     if (soc >= 100) return b("No draining.");
     if (!hasP) return warn("Won't drain without a buy price. Enter one, e.g. 8.");
-    if (hasS) return `Drain battery while it's ${b("above " + S)} &amp; buy price is ${b("under " + P)}.`;
-    return `Drain battery to ${b("SOC Curve")} while buy price is ${b("under " + P)}.`;
+    const line = `${hasS ? "Drains above " + b(S) : "Drains to " + b("SOC Curve")} when buy is ${b("under " + P)}`;
+    // negative prices: only with Plughole on, and only down to the Buy Override's negative price, where buying starts
+    const buyAt = num(a.buyOverridePrice);
+    if (!isTrue(a.drainBatteryPlughole)) return `${line}, ${b("but not negative")}.`;
+    if (buyAt < 0) return `${line}, ${b("even negative")}, to make room to buy at ${b(priceText(buyAt))}.`;
+    return `${line}. ${warn("Plughole does nothing without a negative Buy Override.")}`;
   }
   return "";
 }
@@ -289,21 +325,21 @@ export function rowHtml(o, a, states, E) {
   const cur = parseFloat(states[E.soc] && states[E.soc].state);   // NaN when unavailable: shown as —, never 0%
   const isSpecial = o.specialAt > 0 && soc === o.specialAt;
   const locked = isFalse(a[o.reset]);
-  const plug = o.id === "drain" && on && isTrue(a.drainBatteryPlughole);
+  const plug = o.id === "drain" && plugReady(a);   // a solid border; the strip's chip says the word
 
   // the name of a saved preset that is exactly this row's value (and nothing else)
   let pname = "";
   for (const p of a.overridePresets || []) {
     const v = p.values || {};
-    if (Object.keys(v).length === 1 && v[o.id] && num(v[o.id].soc) === soc && num(v[o.id].price) === price
-      && ((v[o.id].allowReset === false) === locked)) { pname = p.name; break; }
+    if (Object.keys(v).length === 1 && v[o.id] && presetMatches(o, v[o.id], a)) { pname = p.name; break; }
   }
 
   const rem = o.dir === "up" ? soc - cur : cur - soc;
   const cap = states[E.capacity];
   const kwh = Math.abs(rem) * ((cap ? parseFloat(cap.state) : NaN) / 100);
   const live = on && soc > 0 && !isSpecial && rem > 0.5;
-  const cost = (live && price > 0) ? kwh * price / 100 : 0;
+  // no figure for Drain (o.money is empty): its price is only a trigger, not what anything costs
+  const cost = (o.money && live && price > 0) ? kwh * price / 100 : 0;
 
   // the cost column steps down (or moves inline) as the preset name and SOC / PRICE take more width
   const nameW = (on && pname) ? pname.length * 7.5 : 0;
@@ -326,7 +362,6 @@ export function rowHtml(o, a, states, E) {
     else l1 = `<span>${o.specialDesc}</span>`;
   } else if (pname && on) l1 = `<span>${esc(P)}</span>`;
   else if (!on) l1 = "<span>TAP TO SET</span>";
-  if (plug) l1 = "<span>PLUGHOLE</span>";   // Plughole wins the label slot on the Drain row
 
   if (on && soc > 0 && !isSpecial) {
     if (live) {
