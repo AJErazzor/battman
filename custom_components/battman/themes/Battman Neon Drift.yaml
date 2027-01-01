@@ -1,5 +1,9 @@
 "Battman Neon Drift":
   # font-version: 1 (2026-09-30) — font-ready (scaffold, commented)
+  # 2027-01-01: readability update, only the unreadable or duplicated colours changed.
+  #   darkred (high prices): bright neon red (was the same pink as pink)
+  #   red (e.g. Drain): hot pink, so it stays apart from the price red. purple, darkpurple, text-dim: brighter
+  #   sky: a real blue (it was a copy of blue, which is cyan). Everything else is unchanged
   # Synthwave/cyberpunk theme. Sourced from real synthwave palette sets
   # (colorswall.com concert-purple palette; classic neon-pink/cyan/green sets)
   # -- same token names and derived-shade formula as Battman OG so existing
@@ -53,24 +57,24 @@
   accent-color: "var(--battman-purple)"
 
   # ── Red ──
-  battman-red: "#f12913"
-  battman-red-wash: "rgba(241,41,19,0.06)"
-  battman-red-border: "rgba(241,41,19,0.35)"
-  battman-red-border-soft: "rgba(241,41,19,0.16)"
-  battman-red-border-light: "rgba(241,41,19,0.3)"
-  battman-red-border-strong: "rgba(241,41,19,0.4)"
-  battman-red-bg: "#130302"
-  battman-red-soft-bg: "rgba(241,41,19,0.13)"
+  battman-red: "#ff4f8b"
+  battman-red-wash: "rgba(255,79,139,0.06)"
+  battman-red-border: "rgba(255,79,139,0.35)"
+  battman-red-border-soft: "rgba(255,79,139,0.16)"
+  battman-red-border-light: "rgba(255,79,139,0.3)"
+  battman-red-border-strong: "rgba(255,79,139,0.4)"
+  battman-red-bg: "#16070c"
+  battman-red-soft-bg: "rgba(255,79,139,0.13)"
 
   # ── Darkred ──
-  battman-darkred: "#ff6ec7"
-  battman-darkred-wash: "rgba(255,110,199,0.06)"
-  battman-darkred-border: "rgba(255,110,199,0.35)"
-  battman-darkred-border-soft: "rgba(255,110,199,0.16)"
-  battman-darkred-border-light: "rgba(255,110,199,0.3)"
-  battman-darkred-border-strong: "rgba(255,110,199,0.4)"
-  battman-darkred-bg: "#140910"
-  battman-darkred-soft-bg: "rgba(255,110,199,0.13)"
+  battman-darkred: "#ff3326"
+  battman-darkred-wash: "rgba(255,51,38,0.06)"
+  battman-darkred-border: "rgba(255,51,38,0.35)"
+  battman-darkred-border-soft: "rgba(255,51,38,0.16)"
+  battman-darkred-border-light: "rgba(255,51,38,0.3)"
+  battman-darkred-border-strong: "rgba(255,51,38,0.4)"
+  battman-darkred-bg: "#160403"
+  battman-darkred-soft-bg: "rgba(255,51,38,0.13)"
 
   # ── Orange ──
   battman-orange: "#ff6700"
@@ -123,24 +127,24 @@
   battman-blue-soft-bg: "rgba(125,249,255,0.13)"
 
   # ── Purple ──
-  battman-purple: "#bc13fe"
-  battman-purple-wash: "rgba(188,19,254,0.06)"
-  battman-purple-border: "rgba(188,19,254,0.35)"
-  battman-purple-border-soft: "rgba(188,19,254,0.16)"
-  battman-purple-border-light: "rgba(188,19,254,0.3)"
-  battman-purple-border-strong: "rgba(188,19,254,0.4)"
-  battman-purple-bg: "#0f0214"
-  battman-purple-soft-bg: "rgba(188,19,254,0.13)"
+  battman-purple: "#c840ff"
+  battman-purple-wash: "rgba(200,64,255,0.06)"
+  battman-purple-border: "rgba(200,64,255,0.35)"
+  battman-purple-border-soft: "rgba(200,64,255,0.16)"
+  battman-purple-border-light: "rgba(200,64,255,0.3)"
+  battman-purple-border-strong: "rgba(200,64,255,0.4)"
+  battman-purple-bg: "#110616"
+  battman-purple-soft-bg: "rgba(200,64,255,0.13)"
 
   # ── Darkpurple ──
-  battman-darkpurple: "#8a04ed"
-  battman-darkpurple-wash: "rgba(138,4,237,0.06)"
-  battman-darkpurple-border: "rgba(138,4,237,0.35)"
-  battman-darkpurple-border-soft: "rgba(138,4,237,0.16)"
-  battman-darkpurple-border-light: "rgba(138,4,237,0.3)"
-  battman-darkpurple-border-strong: "rgba(138,4,237,0.4)"
-  battman-darkpurple-bg: "#0b0113"
-  battman-darkpurple-soft-bg: "rgba(138,4,237,0.13)"
+  battman-darkpurple: "#9d5cff"
+  battman-darkpurple-wash: "rgba(157,92,255,0.06)"
+  battman-darkpurple-border: "rgba(157,92,255,0.35)"
+  battman-darkpurple-border-soft: "rgba(157,92,255,0.16)"
+  battman-darkpurple-border-light: "rgba(157,92,255,0.3)"
+  battman-darkpurple-border-strong: "rgba(157,92,255,0.4)"
+  battman-darkpurple-bg: "#0e0816"
+  battman-darkpurple-soft-bg: "rgba(157,92,255,0.13)"
 
   # ── Teal ──  (cyan from the synthwave source set)
   battman-teal: "#00d0ff"
@@ -162,20 +166,20 @@
   battman-pink-bg: "#140910"
   battman-pink-soft-bg: "rgba(255,110,199,0.13)"
 
-  # ── Sky ──  (electric blue from the synthwave set (shares the blue hue))
-  battman-sky: "#7df9ff"
-  battman-sky-wash: "rgba(125,249,255,0.06)"
-  battman-sky-border: "rgba(125,249,255,0.35)"
-  battman-sky-border-soft: "rgba(125,249,255,0.16)"
-  battman-sky-border-light: "rgba(125,249,255,0.3)"
-  battman-sky-border-strong: "rgba(125,249,255,0.4)"
-  battman-sky-bg: "#0a1414"
-  battman-sky-soft-bg: "rgba(125,249,255,0.13)"
+  # ── Sky ──  (neon blue)
+  battman-sky: "#5fa8ff"
+  battman-sky-wash: "rgba(95,168,255,0.06)"
+  battman-sky-border: "rgba(95,168,255,0.35)"
+  battman-sky-border-soft: "rgba(95,168,255,0.16)"
+  battman-sky-border-light: "rgba(95,168,255,0.3)"
+  battman-sky-border-strong: "rgba(95,168,255,0.4)"
+  battman-sky-bg: "#080e16"
+  battman-sky-soft-bg: "rgba(95,168,255,0.13)"
 
   # ── Text ──
   battman-text-bright: "#f3eaff"
   battman-text-muted: "#9a7ab8"
-  battman-text-dim: "#5a4570"
+  battman-text-dim: "#7b639a"
 
   # ── Surfaces ──
   battman-surface-card: "#0c0c0c"

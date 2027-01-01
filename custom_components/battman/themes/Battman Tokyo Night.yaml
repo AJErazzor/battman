@@ -1,5 +1,9 @@
 "Battman Tokyo Night":
   # font-version: 1 (2026-09-30) — font-ready (scaffold, commented)
+  # 2027-01-01: readability update, only four colours changed.
+  #   darkred (high prices, gauge warnings): hot neon orange. It was the same as orange. Kept orange on
+  #     purpose, not red: it is the theme's signature and keeps it apart from Battman Coffee
+  #   pink: a real pink (it nearly matched purple). darkpurple, text-dim: lightened to be readable
   # Palette derived from the "tokyonight_storm" theme on ohmyposh.dev — deep indigo
   # night with jewel blues, purple and cyan. Cool but rich (vs neon or muted).
   # Same token contract as the other Battman themes.
@@ -56,14 +60,14 @@
   battman-red-soft-bg: "rgba(247,118,142,0.13)"
 
   # ── Darkred ──
-  battman-darkred: "#ff9e64"
-  battman-darkred-wash: "rgba(255,158,100,0.06)"
-  battman-darkred-border: "rgba(255,158,100,0.35)"
-  battman-darkred-border-soft: "rgba(255,158,100,0.16)"
-  battman-darkred-border-light: "rgba(255,158,100,0.3)"
-  battman-darkred-border-strong: "rgba(255,158,100,0.4)"
-  battman-darkred-bg: "#160e09"
-  battman-darkred-soft-bg: "rgba(255,158,100,0.13)"
+  battman-darkred: "#ff7433"
+  battman-darkred-wash: "rgba(255,116,51,0.06)"
+  battman-darkred-border: "rgba(255,116,51,0.35)"
+  battman-darkred-border-soft: "rgba(255,116,51,0.16)"
+  battman-darkred-border-light: "rgba(255,116,51,0.3)"
+  battman-darkred-border-strong: "rgba(255,116,51,0.4)"
+  battman-darkred-bg: "#160a04"
+  battman-darkred-soft-bg: "rgba(255,116,51,0.13)"
 
   # ── Orange ──
   battman-orange: "#ff9e64"
@@ -126,14 +130,14 @@
   battman-purple-soft-bg: "rgba(187,154,247,0.13)"
 
   # ── Darkpurple ──
-  battman-darkpurple: "#9d7cd8"
-  battman-darkpurple-wash: "rgba(157,124,216,0.06)"
-  battman-darkpurple-border: "rgba(157,124,216,0.35)"
-  battman-darkpurple-border-soft: "rgba(157,124,216,0.16)"
-  battman-darkpurple-border-light: "rgba(157,124,216,0.3)"
-  battman-darkpurple-border-strong: "rgba(157,124,216,0.4)"
-  battman-darkpurple-bg: "#0e0b13"
-  battman-darkpurple-soft-bg: "rgba(157,124,216,0.13)"
+  battman-darkpurple: "#aa8de2"
+  battman-darkpurple-wash: "rgba(170,141,226,0.06)"
+  battman-darkpurple-border: "rgba(170,141,226,0.35)"
+  battman-darkpurple-border-soft: "rgba(170,141,226,0.16)"
+  battman-darkpurple-border-light: "rgba(170,141,226,0.3)"
+  battman-darkpurple-border-strong: "rgba(170,141,226,0.4)"
+  battman-darkpurple-bg: "#0f0c13"
+  battman-darkpurple-soft-bg: "rgba(170,141,226,0.13)"
 
   # ── Teal ──
   battman-teal: "#73daca"
@@ -146,14 +150,14 @@
   battman-teal-soft-bg: "rgba(115,218,202,0.13)"
 
   # ── Pink ──
-  battman-pink: "#c0a0f0"
-  battman-pink-wash: "rgba(192,160,240,0.06)"
-  battman-pink-border: "rgba(192,160,240,0.35)"
-  battman-pink-border-soft: "rgba(192,160,240,0.16)"
-  battman-pink-border-light: "rgba(192,160,240,0.3)"
-  battman-pink-border-strong: "rgba(192,160,240,0.4)"
-  battman-pink-bg: "#110e15"
-  battman-pink-soft-bg: "rgba(192,160,240,0.13)"
+  battman-pink: "#eba6dc"
+  battman-pink-wash: "rgba(235,166,220,0.06)"
+  battman-pink-border: "rgba(235,166,220,0.35)"
+  battman-pink-border-soft: "rgba(235,166,220,0.16)"
+  battman-pink-border-light: "rgba(235,166,220,0.3)"
+  battman-pink-border-strong: "rgba(235,166,220,0.4)"
+  battman-pink-bg: "#140e13"
+  battman-pink-soft-bg: "rgba(235,166,220,0.13)"
 
   # ── Sky ──
   battman-sky: "#7dcfff"
@@ -168,7 +172,7 @@
   # ── Text ──
   battman-text-bright: "#c0caf5"
   battman-text-muted: "#a9b1d6"
-  battman-text-dim: "#565f89"
+  battman-text-dim: "#6f79a6"
 
   # ── Surfaces ──
   battman-surface-card: "#24283b"

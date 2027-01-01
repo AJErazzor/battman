@@ -1,5 +1,9 @@
 "Battman Abyss":
   # font-version: 1 (2026-09-30) — font-ready (scaffold, commented)
+  # 2027-01-01: readability update, only the unreadable or duplicated colours changed.
+  #   darkred (high prices), blue, darkpurple, text-dim: the same hues, brighter
+  #   purple: jellyfish violet. It was a dark teal, too close to blue and teal once it could be read
+  #   pink: coral pink (it was a copy of orange). Everything else is unchanged
   # Ocean theme. Sourced from real "deep ocean" palettes (madegooddesigns.com
   # abyss-to-surface gradient; deep-ocean navy+coral sets) -- same token names
   # and derived-shade formula as Battman OG so existing var(--battman-*)
@@ -64,14 +68,14 @@
   battman-red-soft-bg: "rgba(231,111,81,0.13)"
 
   # ── Darkred ──
-  battman-darkred: "#c1121f"
-  battman-darkred-wash: "rgba(193,18,31,0.06)"
-  battman-darkred-border: "rgba(193,18,31,0.35)"
-  battman-darkred-border-soft: "rgba(193,18,31,0.16)"
-  battman-darkred-border-light: "rgba(193,18,31,0.3)"
-  battman-darkred-border-strong: "rgba(193,18,31,0.4)"
-  battman-darkred-bg: "#0f0102"
-  battman-darkred-soft-bg: "rgba(193,18,31,0.13)"
+  battman-darkred: "#ee434d"
+  battman-darkred-wash: "rgba(238,67,77,0.06)"
+  battman-darkred-border: "rgba(238,67,77,0.35)"
+  battman-darkred-border-soft: "rgba(238,67,77,0.16)"
+  battman-darkred-border-light: "rgba(238,67,77,0.3)"
+  battman-darkred-border-strong: "rgba(238,67,77,0.4)"
+  battman-darkred-bg: "#140607"
+  battman-darkred-soft-bg: "rgba(238,67,77,0.13)"
 
   # ── Orange ──
   battman-orange: "#f4a261"
@@ -114,34 +118,34 @@
   battman-green-soft-bg: "rgba(144,224,200,0.13)"
 
   # ── Blue ──
-  battman-blue: "#2c7da0"
-  battman-blue-wash: "rgba(44,125,160,0.06)"
-  battman-blue-border: "rgba(44,125,160,0.35)"
-  battman-blue-border-soft: "rgba(44,125,160,0.16)"
-  battman-blue-border-light: "rgba(44,125,160,0.3)"
-  battman-blue-border-strong: "rgba(44,125,160,0.4)"
-  battman-blue-bg: "#040a0d"
-  battman-blue-soft-bg: "rgba(44,125,160,0.13)"
+  battman-blue: "#3c95bf"
+  battman-blue-wash: "rgba(60,149,191,0.06)"
+  battman-blue-border: "rgba(60,149,191,0.35)"
+  battman-blue-border-soft: "rgba(60,149,191,0.16)"
+  battman-blue-border-light: "rgba(60,149,191,0.3)"
+  battman-blue-border-strong: "rgba(60,149,191,0.4)"
+  battman-blue-bg: "#050d10"
+  battman-blue-soft-bg: "rgba(60,149,191,0.13)"
 
   # ── Purple ──
-  battman-purple: "#006d77"
-  battman-purple-wash: "rgba(0,109,119,0.06)"
-  battman-purple-border: "rgba(0,109,119,0.35)"
-  battman-purple-border-soft: "rgba(0,109,119,0.16)"
-  battman-purple-border-light: "rgba(0,109,119,0.3)"
-  battman-purple-border-strong: "rgba(0,109,119,0.4)"
-  battman-purple-bg: "#01090a"
-  battman-purple-soft-bg: "rgba(0,109,119,0.13)"
+  battman-purple: "#a48cf2"
+  battman-purple-wash: "rgba(164,140,242,0.06)"
+  battman-purple-border: "rgba(164,140,242,0.35)"
+  battman-purple-border-soft: "rgba(164,140,242,0.16)"
+  battman-purple-border-light: "rgba(164,140,242,0.3)"
+  battman-purple-border-strong: "rgba(164,140,242,0.4)"
+  battman-purple-bg: "#0e0c15"
+  battman-purple-soft-bg: "rgba(164,140,242,0.13)"
 
   # ── Darkpurple ──
-  battman-darkpurple: "#7b2ff7"
-  battman-darkpurple-wash: "rgba(123,47,247,0.06)"
-  battman-darkpurple-border: "rgba(123,47,247,0.35)"
-  battman-darkpurple-border-soft: "rgba(123,47,247,0.16)"
-  battman-darkpurple-border-light: "rgba(123,47,247,0.3)"
-  battman-darkpurple-border-strong: "rgba(123,47,247,0.4)"
-  battman-darkpurple-bg: "#0a0414"
-  battman-darkpurple-soft-bg: "rgba(123,47,247,0.13)"
+  battman-darkpurple: "#9a68fa"
+  battman-darkpurple-wash: "rgba(154,104,250,0.06)"
+  battman-darkpurple-border: "rgba(154,104,250,0.35)"
+  battman-darkpurple-border-soft: "rgba(154,104,250,0.16)"
+  battman-darkpurple-border-light: "rgba(154,104,250,0.3)"
+  battman-darkpurple-border-strong: "rgba(154,104,250,0.4)"
+  battman-darkpurple-bg: "#0d0916"
+  battman-darkpurple-soft-bg: "rgba(154,104,250,0.13)"
 
   # ── Teal ──  (teal from the ocean source set)
   battman-teal: "#2a9d8f"
@@ -153,15 +157,15 @@
   battman-teal-bg: "#030d0b"
   battman-teal-soft-bg: "rgba(42,157,143,0.13)"
 
-  # ── Pink ──  (reuse: ocean palette has no pink -> in-palette sunset coral)
-  battman-pink: "#f4a261"
-  battman-pink-wash: "rgba(244,162,97,0.06)"
-  battman-pink-border: "rgba(244,162,97,0.35)"
-  battman-pink-border-soft: "rgba(244,162,97,0.16)"
-  battman-pink-border-light: "rgba(244,162,97,0.3)"
-  battman-pink-border-strong: "rgba(244,162,97,0.4)"
-  battman-pink-bg: "#140d08"
-  battman-pink-soft-bg: "rgba(244,162,97,0.13)"
+  # ── Pink ──  (coral pink)
+  battman-pink: "#f59aa0"
+  battman-pink-wash: "rgba(245,154,160,0.06)"
+  battman-pink-border: "rgba(245,154,160,0.35)"
+  battman-pink-border-soft: "rgba(245,154,160,0.16)"
+  battman-pink-border-light: "rgba(245,154,160,0.3)"
+  battman-pink-border-strong: "rgba(245,154,160,0.4)"
+  battman-pink-bg: "#150d0e"
+  battman-pink-soft-bg: "rgba(245,154,160,0.13)"
 
   # ── Sky ──  (aqua from the ocean source set)
   battman-sky: "#48cae4"
@@ -176,7 +180,7 @@
   # ── Text ──
   battman-text-bright: "#eaf6fa"
   battman-text-muted: "#7fa8b8"
-  battman-text-dim: "#3d5a68"
+  battman-text-dim: "#547687"
 
   # ── Surfaces ──
   battman-surface-card: "#081218"

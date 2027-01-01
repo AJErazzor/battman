@@ -1,5 +1,11 @@
 "Battman Fjord":
   # font-version: 1 (2026-09-30) — font-ready (scaffold, commented)
+  # 2027-01-01: readability update, only the unreadable or duplicated colours changed, so the
+  # misty look stays. Every accent is now at least 5:1 contrast on the card.
+  #   darkred (high prices): readable timber brown; brown is deliberate here, don't turn it red or orange
+  #   red: same terracotta, a touch lighter. green: sage. darkpurple, sky: lighter dusk and lake blues
+  #   teal, pink: were copies of blue and purple, now sea green and dusty rose
+  #   text-muted, text-dim: lightened. Surfaces, orange, amber, yellow, blue and purple are unchanged
   # Nordic forest theme. Sourced from real Scandinavian palette sets
   # (hueatlas.com Scandinavian forest set; color-hex.com Nordic Woods) --
   # same token names and derived-shade formula as Battman OG so existing
@@ -54,24 +60,24 @@
   accent-color: "var(--battman-blue)"
 
   # ── Red ──
-  battman-red: "#b86a4b"
-  battman-red-wash: "rgba(184,106,75,0.06)"
-  battman-red-border: "rgba(184,106,75,0.35)"
-  battman-red-border-soft: "rgba(184,106,75,0.16)"
-  battman-red-border-light: "rgba(184,106,75,0.3)"
-  battman-red-border-strong: "rgba(184,106,75,0.4)"
-  battman-red-bg: "#0f0806"
-  battman-red-soft-bg: "rgba(184,106,75,0.13)"
+  battman-red: "#c67558"
+  battman-red-wash: "rgba(198,117,88,0.06)"
+  battman-red-border: "rgba(198,117,88,0.35)"
+  battman-red-border-soft: "rgba(198,117,88,0.16)"
+  battman-red-border-light: "rgba(198,117,88,0.3)"
+  battman-red-border-strong: "rgba(198,117,88,0.4)"
+  battman-red-bg: "#110a08"
+  battman-red-soft-bg: "rgba(198,117,88,0.13)"
 
   # ── Darkred ──
-  battman-darkred: "#60412b"
-  battman-darkred-wash: "rgba(96,65,43,0.06)"
-  battman-darkred-border: "rgba(96,65,43,0.35)"
-  battman-darkred-border-soft: "rgba(96,65,43,0.16)"
-  battman-darkred-border-light: "rgba(96,65,43,0.3)"
-  battman-darkred-border-strong: "rgba(96,65,43,0.4)"
-  battman-darkred-bg: "#080503"
-  battman-darkred-soft-bg: "rgba(96,65,43,0.13)"
+  battman-darkred: "#b57f55"
+  battman-darkred-wash: "rgba(181,127,85,0.06)"
+  battman-darkred-border: "rgba(181,127,85,0.35)"
+  battman-darkred-border-soft: "rgba(181,127,85,0.16)"
+  battman-darkred-border-light: "rgba(181,127,85,0.3)"
+  battman-darkred-border-strong: "rgba(181,127,85,0.4)"
+  battman-darkred-bg: "#100b07"
+  battman-darkred-soft-bg: "rgba(181,127,85,0.13)"
 
   # ── Orange ──
   battman-orange: "#d4a84b"
@@ -104,14 +110,14 @@
   battman-yellow-soft-bg: "rgba(212,201,168,0.13)"
 
   # ── Green ──
-  battman-green: "#3b5e3b"
-  battman-green-wash: "rgba(59,94,59,0.06)"
-  battman-green-border: "rgba(59,94,59,0.35)"
-  battman-green-border-soft: "rgba(59,94,59,0.16)"
-  battman-green-border-light: "rgba(59,94,59,0.3)"
-  battman-green-border-strong: "rgba(59,94,59,0.4)"
-  battman-green-bg: "#050805"
-  battman-green-soft-bg: "rgba(59,94,59,0.13)"
+  battman-green: "#7fa67c"
+  battman-green-wash: "rgba(127,166,124,0.06)"
+  battman-green-border: "rgba(127,166,124,0.35)"
+  battman-green-border-soft: "rgba(127,166,124,0.16)"
+  battman-green-border-light: "rgba(127,166,124,0.3)"
+  battman-green-border-strong: "rgba(127,166,124,0.4)"
+  battman-green-bg: "#0b0e0b"
+  battman-green-soft-bg: "rgba(127,166,124,0.13)"
 
   # ── Blue ──
   battman-blue: "#9db4c0"
@@ -134,49 +140,49 @@
   battman-purple-soft-bg: "rgba(228,190,196,0.13)"
 
   # ── Darkpurple ──
-  battman-darkpurple: "#2c3e50"
-  battman-darkpurple-wash: "rgba(44,62,80,0.06)"
-  battman-darkpurple-border: "rgba(44,62,80,0.35)"
-  battman-darkpurple-border-soft: "rgba(44,62,80,0.16)"
-  battman-darkpurple-border-light: "rgba(44,62,80,0.3)"
-  battman-darkpurple-border-strong: "rgba(44,62,80,0.4)"
-  battman-darkpurple-bg: "#040506"
-  battman-darkpurple-soft-bg: "rgba(44,62,80,0.13)"
+  battman-darkpurple: "#8f9fcb"
+  battman-darkpurple-wash: "rgba(143,159,203,0.06)"
+  battman-darkpurple-border: "rgba(143,159,203,0.35)"
+  battman-darkpurple-border-soft: "rgba(143,159,203,0.16)"
+  battman-darkpurple-border-light: "rgba(143,159,203,0.3)"
+  battman-darkpurple-border-strong: "rgba(143,159,203,0.4)"
+  battman-darkpurple-bg: "#0c0e11"
+  battman-darkpurple-soft-bg: "rgba(143,159,203,0.13)"
 
-  # ── Teal ──  (reuse: Nordic palette has no teal -> in-palette fjord blue)
-  battman-teal: "#9db4c0"
-  battman-teal-wash: "rgba(157,180,192,0.06)"
-  battman-teal-border: "rgba(157,180,192,0.35)"
-  battman-teal-border-soft: "rgba(157,180,192,0.16)"
-  battman-teal-border-light: "rgba(157,180,192,0.3)"
-  battman-teal-border-strong: "rgba(157,180,192,0.4)"
-  battman-teal-bg: "#0d0e0f"
-  battman-teal-soft-bg: "rgba(157,180,192,0.13)"
+  # ── Teal ──  (sea green)
+  battman-teal: "#78b3a6"
+  battman-teal-wash: "rgba(120,179,166,0.06)"
+  battman-teal-border: "rgba(120,179,166,0.35)"
+  battman-teal-border-soft: "rgba(120,179,166,0.16)"
+  battman-teal-border-light: "rgba(120,179,166,0.3)"
+  battman-teal-border-strong: "rgba(120,179,166,0.4)"
+  battman-teal-bg: "#0a0f0e"
+  battman-teal-soft-bg: "rgba(120,179,166,0.13)"
 
-  # ── Pink ──  (scandi blush from the Nordic source set (shares the purple hue))
-  battman-pink: "#e4bec4"
-  battman-pink-wash: "rgba(228,190,196,0.06)"
-  battman-pink-border: "rgba(228,190,196,0.35)"
-  battman-pink-border-soft: "rgba(228,190,196,0.16)"
-  battman-pink-border-light: "rgba(228,190,196,0.3)"
-  battman-pink-border-strong: "rgba(228,190,196,0.4)"
-  battman-pink-bg: "#120f10"
-  battman-pink-soft-bg: "rgba(228,190,196,0.13)"
+  # ── Pink ──  (dusty rose)
+  battman-pink: "#d99aac"
+  battman-pink-wash: "rgba(217,154,172,0.06)"
+  battman-pink-border: "rgba(217,154,172,0.35)"
+  battman-pink-border-soft: "rgba(217,154,172,0.16)"
+  battman-pink-border-light: "rgba(217,154,172,0.3)"
+  battman-pink-border-strong: "rgba(217,154,172,0.4)"
+  battman-pink-bg: "#130d0f"
+  battman-pink-soft-bg: "rgba(217,154,172,0.13)"
 
-  # ── Sky ──  (copenhagen blue from the Nordic source set)
-  battman-sky: "#6b7e8a"
-  battman-sky-wash: "rgba(107,126,138,0.06)"
-  battman-sky-border: "rgba(107,126,138,0.35)"
-  battman-sky-border-soft: "rgba(107,126,138,0.16)"
-  battman-sky-border-light: "rgba(107,126,138,0.3)"
-  battman-sky-border-strong: "rgba(107,126,138,0.4)"
-  battman-sky-bg: "#090a0b"
-  battman-sky-soft-bg: "rgba(107,126,138,0.13)"
+  # ── Sky ──  (lake blue)
+  battman-sky: "#78a9c4"
+  battman-sky-wash: "rgba(120,169,196,0.06)"
+  battman-sky-border: "rgba(120,169,196,0.35)"
+  battman-sky-border-soft: "rgba(120,169,196,0.16)"
+  battman-sky-border-light: "rgba(120,169,196,0.3)"
+  battman-sky-border-strong: "rgba(120,169,196,0.4)"
+  battman-sky-bg: "#0a0f11"
+  battman-sky-soft-bg: "rgba(120,169,196,0.13)"
 
   # ── Text ──
   battman-text-bright: "#fafaf9"
-  battman-text-muted: "#6b7e8a"
-  battman-text-dim: "#2d3a3a"
+  battman-text-muted: "#8296a2"
+  battman-text-dim: "#5a6b70"
 
   # ── Surfaces ──
   battman-surface-card: "#12181a"

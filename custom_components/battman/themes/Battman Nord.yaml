@@ -1,5 +1,9 @@
 "Battman Nord":
   # font-version: 1 (2026-09-30) — font-ready (scaffold, commented)
+  # 2027-01-01: readability update, only four colours changed.
+  #   darkred (high prices): the same red, lighter. red (e.g. Drain): dusty rose, so the two stay apart
+  #   darkpurple, text-dim: lighter. The official Nord slate background stays, so a few accents sit at
+  #   about 4.4:1 contrast rather than 5:1; going further turns Nord's reds into baby pink
   # Palette derived from the "nord" theme on ohmyposh.dev — calm, desaturated arctic
   # blue-greys (frost + polar night). The quiet, low-glare theme of the set.
   # Same token contract as the other Battman themes.
@@ -46,24 +50,24 @@
   accent-color: "var(--battman-amber)"
 
   # ── Red ──
-  battman-red: "#a85560"
-  battman-red-wash: "rgba(168,85,96,0.06)"
-  battman-red-border: "rgba(168,85,96,0.35)"
-  battman-red-border-soft: "rgba(168,85,96,0.16)"
-  battman-red-border-light: "rgba(168,85,96,0.3)"
-  battman-red-border-strong: "rgba(168,85,96,0.4)"
-  battman-red-bg: "#0f0708"
-  battman-red-soft-bg: "rgba(168,85,96,0.13)"
+  battman-red: "#d98ba6"
+  battman-red-wash: "rgba(217,139,166,0.06)"
+  battman-red-border: "rgba(217,139,166,0.35)"
+  battman-red-border-soft: "rgba(217,139,166,0.16)"
+  battman-red-border-light: "rgba(217,139,166,0.3)"
+  battman-red-border-strong: "rgba(217,139,166,0.4)"
+  battman-red-bg: "#130c0e"
+  battman-red-soft-bg: "rgba(217,139,166,0.13)"
 
   # ── Darkred ──
-  battman-darkred: "#bf616a"
-  battman-darkred-wash: "rgba(191,97,106,0.06)"
-  battman-darkred-border: "rgba(191,97,106,0.35)"
-  battman-darkred-border-soft: "rgba(191,97,106,0.16)"
-  battman-darkred-border-light: "rgba(191,97,106,0.3)"
-  battman-darkred-border-strong: "rgba(191,97,106,0.4)"
-  battman-darkred-bg: "#110809"
-  battman-darkred-soft-bg: "rgba(191,97,106,0.13)"
+  battman-darkred: "#e37c85"
+  battman-darkred-wash: "rgba(227,124,133,0.06)"
+  battman-darkred-border: "rgba(227,124,133,0.35)"
+  battman-darkred-border-soft: "rgba(227,124,133,0.16)"
+  battman-darkred-border-light: "rgba(227,124,133,0.3)"
+  battman-darkred-border-strong: "rgba(227,124,133,0.4)"
+  battman-darkred-bg: "#140b0b"
+  battman-darkred-soft-bg: "rgba(227,124,133,0.13)"
 
   # ── Orange ──
   battman-orange: "#d08770"
@@ -126,14 +130,14 @@
   battman-purple-soft-bg: "rgba(180,142,173,0.13)"
 
   # ── Darkpurple ──
-  battman-darkpurple: "#a084a0"
-  battman-darkpurple-wash: "rgba(160,132,160,0.06)"
-  battman-darkpurple-border: "rgba(160,132,160,0.35)"
-  battman-darkpurple-border-soft: "rgba(160,132,160,0.16)"
-  battman-darkpurple-border-light: "rgba(160,132,160,0.3)"
-  battman-darkpurple-border-strong: "rgba(160,132,160,0.4)"
-  battman-darkpurple-bg: "#0e0b0e"
-  battman-darkpurple-soft-bg: "rgba(160,132,160,0.13)"
+  battman-darkpurple: "#a99ad0"
+  battman-darkpurple-wash: "rgba(169,154,208,0.06)"
+  battman-darkpurple-border: "rgba(169,154,208,0.35)"
+  battman-darkpurple-border-soft: "rgba(169,154,208,0.16)"
+  battman-darkpurple-border-light: "rgba(169,154,208,0.3)"
+  battman-darkpurple-border-strong: "rgba(169,154,208,0.4)"
+  battman-darkpurple-bg: "#0f0d12"
+  battman-darkpurple-soft-bg: "rgba(169,154,208,0.13)"
 
   # ── Teal ──
   battman-teal: "#8fbcbb"
@@ -168,7 +172,7 @@
   # ── Text ──
   battman-text-bright: "#eceff4"
   battman-text-muted: "#d8dee9"
-  battman-text-dim: "#6b7a89"
+  battman-text-dim: "#8290a0"
 
   # ── Surfaces ──
   battman-surface-card: "#2e3440"

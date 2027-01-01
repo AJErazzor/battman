@@ -106,7 +106,7 @@ class BattmanSolarCard extends BattmanCardBase {
       color: var(--secondary-text-color); font: inherit; font-size: 12px; font-weight: 600; line-height: 1; cursor: pointer;
       -webkit-tap-highlight-color: transparent; transition: background .12s ease, border-color .12s ease, color .12s ease; }
     .pill:hover { color: var(--primary-text-color); }
-    .pill.active { background: var(--primary-color); border-color: var(--primary-color); color: #fff; }
+    .pill.active { background: var(--primary-color); border-color: var(--primary-color); color: var(--battman-pill-text, var(--card-background-color, #fff)); }
     .flag { padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
       text-transform: uppercase; border: 1px solid currentColor; line-height: 1; }
     .body { padding: 6px 16px 14px; }
