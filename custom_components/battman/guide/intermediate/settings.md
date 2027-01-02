@@ -670,7 +670,7 @@ How the Battman dashboard looks and behaves: a simpler set of mode buttons, Frie
 <details>
 <summary>Show picture</summary>
 
-![The Dashboard options section of the Settings card: Simple battery mode, Always show override timer, Dashboard theme, Show help, Confirmations, Warn when a mode goes against the price and more.](../../www/guide-images/settings-dashboard.png)
+![The Dashboard options section of the Settings card: Simple battery mode, Mode names, Always show override timer, Dashboard theme, Show help, and under Confirmations the three warnings.](../../www/guide-images/settings-dashboard.png)
 
 </details>
 
@@ -713,7 +713,7 @@ It's the same as **Make Active** on the Theme view. The Live Activity takes its 
 ### Confirmations
 
 <!-- guide:summary id="settings.dashboard.confirmations" -->
-When the mode buttons on the Battery mode card ask before acting. The question names the price and has **Cancel** and an "… anyway" button. **Active** and **Curtail** always ask; these two settings cover the mode buttons.
+When Battman asks before acting. The first two settings cover the mode buttons on the Battery mode card: the question names the price and has **Cancel** and an "… anyway" button. The third covers overrides set without a timer. **Active** and **Curtail** always ask.
 <!-- /guide:summary -->
 
 #### Warn when a mode goes against the price
@@ -723,6 +723,12 @@ When the mode buttons on the Battery mode card ask before acting. The question n
 #### Warn on Buy above
 
 "Blank or 0: never", in c/kWh. 0 to start with. From 0 to 99. Above this buy price, **Buy** asks "Buy is …c, above your …c limit. Buy anyway?".
+
+#### Warn when an override has no timer
+
+"Asks before you set one. Not for No reset or No Sell, or while a timer is running". On to begin with. When you press **Set** on an override with no timer, or tap a preset or scene saved without one, it says "No timer set" and when the override will end: at its battery level or the [daily reset](#watchdog), whichever is first. **Add a timer** goes back to the editor with your numbers still there, and **Set anyway** sets it as it is. A scene has no editor, so it has **Cancel** instead.
+
+It doesn't ask about the Net Target, or when a scene armed for 00:01 starts.
 
 <a id="defaults"></a>
 ## Reset defaults

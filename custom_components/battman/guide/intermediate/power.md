@@ -215,7 +215,9 @@ Each row shows the override's name, **SOC**, **PRICE**, and a dollar figure (**E
 - **Double-tap a row:** clears it straight away.
 - **Hold a row:** what its values mean.
 
-An override that isn't locked clears itself when its timer finishes or is cancelled, when its SOC target is met while no timer is running, and at the daily reset ([Reset overrides at](settings.md#watchdog)). **No Reset** stops that. A Sell Override at 100% is never cleared by the watchdog.
+An override that isn't locked clears itself when its timer finishes or is cancelled, when its SOC target is met while no timer is running, and at the daily reset ([Reset overrides at](settings.md#watchdog)). **No Reset** stops that. A Sell Override at 100% with no price is never cleared by the watchdog. With the timer boxes empty, the line under them says when the override will end.
+
+Setting an override with no timer asks first: "No timer set", when it will end, and **Add a timer** or **Set anyway**. Turn that off with [Warn when an override has no timer](settings.md#warn-when-an-override-has-no-timer).
 
 ### The timer
 
@@ -238,6 +240,8 @@ A scene that includes a Net Target has a moon: press it to arm that scene, and i
 ### Net Target
 
 The Net Target is a goal for today's net (sell total minus buy total minus the [Daily network charge](settings.md#billing)). Set it in the control centre: **Sell** for a target, **Buy** for a budget, **Break even**, or **−** and **+** in 5¢ steps (hold to go faster). **Set** on one side clears the other.
+
+The target doesn't buy or sell by itself: it clears overrides when it's reached. The line under the amount says which ones, and when they clear if it isn't reached, such as "Sell Override clears when today's net reaches $5.00, or at 10:00am tomorrow." It turns amber when the target has nothing to clear, because none of that side's overrides is on, or because the one that's on has **No Reset** or is set to No Sell. The target itself ends at midnight; an override it didn't clear carries on to its own end.
 
 The strip counts down "to make" or "to spend" beside **SELL TARGET** or **BUY BUDGET**, or **BREAK EVEN**. When it's reached the strip shows **TARGET MET** or **BUDGET REACHED** with the time and **NET TODAY**, and the watchdog clears that side's overrides: Sell Override, Sell Solar and Drain Battery for a sell target, Buy Override and Buy Anytime for a buy budget. The readout stays until the timer ends, a new target is set, or midnight. With no buy or sell totals, the control centre says "Buy / sell totals unavailable, so no target can be set".
 

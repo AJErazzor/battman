@@ -959,7 +959,7 @@ template:
             {% endif %}
 
           ##################################################################
-          # Mode button confirmations (Settings → Dashboard options): ask before
+          # Confirmations (Settings → Dashboard options): ask before
           # a mode button goes against the price (confirmPriceMismatch), and before
           # Buy above a price in c/kWh (confirmBuyAbove; 0 = never). Active and
           # Curtail always confirm.
@@ -988,6 +988,19 @@ template:
               {{ this.attributes.confirmBuyAbove
                  if this.attributes.confirmBuyAbove is defined
                  else 0 }}
+            {% endif %}
+
+          # Ask before setting an override with no timer (the Overrides card).
+          confirmNoTimer: >
+            {% if trigger is defined
+               and trigger.platform == 'event'
+               and trigger.event.data.action == 'SetAttribute'
+               and trigger.event.data.confirmNoTimer is defined %}
+              {{ trigger.event.data.confirmNoTimer | bool }}
+            {% else %}
+              {{ this.attributes.confirmNoTimer
+                 if this.attributes.confirmNoTimer is defined
+                 else true }}
             {% endif %}
 
           ##################################################################
