@@ -190,3 +190,6 @@ async def test_confirmation_settings(hass: HomeAssistant) -> None:
     assert _la(hass, "confirmBuyAbove") == 30 and _la(hass, "confirmPriceMismatch") is False
     await _set(hass, confirmBuyAbove=120)                                                      # out of range is ignored
     assert _la(hass, "confirmBuyAbove") == 30
+    assert _la(hass, "confirmNoTimer") is True                                                 # the Overrides card's question: on to begin with
+    await _set(hass, confirmNoTimer=False)
+    assert _la(hass, "confirmNoTimer") is False and _la(hass, "confirmBuyAbove") == 30         # and nothing else changes

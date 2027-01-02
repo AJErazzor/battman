@@ -468,6 +468,14 @@ It doesn't ask when a price isn't available, and a failure in the check never st
 A running override makes no difference. The question is a Battman dialog styled like the info
 popups, with Cancel and "<Mode> anyway" buttons inside it (a tap outside it or Escape cancels); a browser without dialog support falls back to its own confirm box.
 
+## Override with no timer
+
+Settings → Dashboard options → Confirmations → **Warn when an override has no timer** (`confirmNoTimer` on the
+parameters sensor, default on). On the Overrides card, **Set**, a preset or a scene with no timer shows "No timer set"
+inside the same popup, with when the override will end, and **Add a timer** (Cancel for a scene) or **Set anyway**.
+It only asks when a timer would help: not while the override timer is running, when clearing, for an override with
+No Reset on, or for No Sell (100% with no price). The Net Target and scenes armed for 00:01 never ask.
+
 ## Mode names
 
 Settings → Dashboard options → **Mode names** (`technicalModeNames` on the parameters sensor, default off). **Friendly**

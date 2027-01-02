@@ -663,6 +663,8 @@ class BattmanSettingsCard extends BattmanCardBase {
         + row('Warn when a mode goes against the price',
             modeLabel('Discharge') + ' at a negative feed-in, ' + modeLabel('Charge Solar Off') + ' or ' + modeLabel('Float Solar Off') + ' at a non-negative buy', swHtml('data-pswitch="confirmPriceMismatch"', p.confirmPriceMismatch !== false))
         + numParam('confirmBuyAbove', warnBuyLabel, 'Blank or 0: never', 'c/kWh')
+        + row('Warn when an override has no timer', 'Asks before you set one. Not for No reset or No Sell, or while a timer is running',
+            swHtml('data-pswitch="confirmNoTimer"', p.confirmNoTimer !== false))
         + '</div>';
     }
 

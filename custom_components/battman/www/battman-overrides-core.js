@@ -7,6 +7,9 @@
 //   E = the entity names: { soc, capacity, sellTotal, buyTotal }
 //   readbackHtml(override, soc, price, attrs)   the plain-words line under the edit popup's SOC / price boxes
 //                                     (attrs = the other overrides' settings, for the lines where they interact)
+//   netReadbackHtml(side, target, timerSeconds, attrs)   the same for the Net Target
+//   noTimerText(override, settings, attrs)   when it ends with no timer, for the line under the timer boxes
+//   needTimer(settings, attrs, timerRunning) and askTimerHtml(…)   the "No timer set" question
 
 import { esc } from "./battman-card-base.js";
 
@@ -313,6 +316,100 @@ export function readbackHtml(o, soc, price, a = {}) {
     return `${line}. ${warn("Plughole does nothing without a negative Buy Override.")}`;
   }
   return "";
+}
+
+// ── when an override or the Net Target ends ──────────────────────────────────────────────────
+// These follow the watchdog's own rules (battman_engine_watchdog.yaml): an override clears at its timer's end; with no
+// timer, at its battery level or the daily reset. No reset stops all of that, and No Sell is never cleared.
+// "d" below is a set of settings as they're sent to the parameters sensor ({ sellOverrideSOC: 30, … }).
+
+// Does Battman ever clear this override by itself?
+const isNoSell = (o, d) => o.id === "sell" && num(d[o.soc]) === 100 && num(d[o.price]) === 0;
+const clearsItself = (o, d) => !isFalse(d[o.reset]) && !isNoSell(o, d);
+
+// A time so many seconds from now, in battery time: "4:07pm", "10:00am tomorrow", "6:00am in 2 days"
+function whenText(sec) {
+  // (sec is rounded to a whole second: the extra half keeps 10:00am from reading 9:59am)
+  const L = window.BattmanLib, now = Date.now(), at = now + sec * 1000 + 500, t = L.zoned(at);
+  const days = Math.round((L.dayStartMs(at) - L.dayStartMs(now)) / 86400000);
+  const day = days === 0 ? "" : (days === 1 ? " tomorrow" : ` in ${days} days`);
+  return `${t.hour % 12 || 12}:${pad2(t.minute)}${t.hour < 12 ? "am" : "pm"}${day}`;
+}
+
+// Seconds until the daily reset (Settings → Watchdog → Reset overrides at), or 0 when no time is set
+function resetSec(a) {
+  const m = String(a.watchdogResetOverridesAt || "").match(/T(\d\d:\d\d)/);
+  return m ? window.BattmanLib.nextAt(m[1]).sec : 0;
+}
+
+// What ends this override when it has no timer, whichever comes first: { level: "50%" or "", time: "10:00am" or "" }
+function endsWithoutTimer(o, d, a) {
+  const soc = num(d[o.soc]), sec = resetSec(a);
+  return { level: soc > 0 ? soc.toFixed(0) + "%" : "", time: sec ? whenText(sec) : "" };
+}
+
+// The small line under an override's timer boxes while they're empty
+export function noTimerText(o, d, a) {
+  if (!isOn(o, d)) return "no timer";
+  const e = clearsItself(o, d) ? endsWithoutTimer(o, d, a) : { level: "", time: "" };
+  const ends = [e.level, e.time].filter(Boolean).join(" or ");
+  return ends ? `no timer · ends at ${ends}` : "no timer · stays until cleared";
+}
+
+// The overrides in d that a timer would have ended: the ones "No timer set" asks about. None when the warning is
+// off (Settings → Confirmations) or a timer is already running, as that timer will end them.
+export const needTimer = (d, a, timerRunning) => (isFalse(a.confirmNoTimer) || timerRunning ? []
+  : OVERRIDES.filter((o) => isOn(o, d) && clearsItself(o, d)));
+
+const WARNING = "M13 14h-2V9h2m0 9h-2v-2h2M1 21h22L12 2 1 21z";   // a triangle with an exclamation mark
+
+// The "No timer set" question about those overrides, shown in place of the editor and its title. Its buttons are data-a="asktimer"
+// (back to the editor to add one; "Cancel" when there's no editor to go to, as for a scene) and data-a="askset".
+export function askTimerHtml(list, d, a, canAdd) {
+  const b = (o, t) => `<b style="color:${colours(o).c}">${t}</b>`;
+  const names = list.map((o) => b(o, o.name)).join(" &amp; ");
+  const many = list.length > 1;
+  const ends = list.map((o) => endsWithoutTimer(o, d, a));
+  const time = ends[0].time;
+  // one override names its level; several can have different ones
+  let level = "";
+  if (ends.some((e) => e.level)) level = many ? "each reaches its battery level" : `the battery reaches <b>${ends[0].level}</b>`;
+  let until = level || (time ? `<b>${time}</b>` : "you clear " + (many ? "them" : "it"));
+  if (level && time) until = `${level}, or <b>${time}</b>, whichever is first`;
+  const btn = "flex:1;text-align:center;padding:12px 4px;border-radius:7px;font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;cursor:pointer";
+  // the title line leaves room for the popup's close button, like every other popup's
+  return `<div style="font-size:14px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:var(--battman-amber);display:flex;align-items:center;gap:8px;min-height:44px;box-sizing:border-box;padding:0 60px 9px 0;margin-bottom:12px;border-bottom:1px solid var(--battman-amber-border)">`
+    + `<svg viewBox="0 0 24 24" style="width:18px;height:18px;flex:none;fill:currentColor"><path d="${WARNING}"/></svg>No timer set</div>`
+    + `<div style="font-size:14px;line-height:1.5;color:var(--battman-text-bright);margin-bottom:16px">${names} ${many ? "stay" : "stays"} on until ${until}.</div>`
+    + `<div style="display:flex;gap:8px"><div data-a="asktimer" style="${btn};color:var(--battman-blue);border:1px solid var(--battman-blue-border)">${canAdd ? "Add a timer" : "Cancel"}</div>`
+    + `<div data-a="askset" style="${btn};background:var(--battman-amber-wash);color:var(--battman-amber);border:1px solid var(--battman-amber-border)">Set anyway</div></div>`;
+}
+
+// Net Target read-back. The target does one thing: it clears its own side's overrides when today's net gets there.
+// It ends at midnight (the day's net starts again); an override it didn't clear carries on to its own end.
+const TARGET_CLEARS = { sell: ["sell", "sellsolar", "drain"], buy: ["buy", "any"] };
+// side = "sell" | "buy", v = the target ($), timerSec = the timer's seconds (0 = none), a = the parameters attributes
+export function netReadbackHtml(side, v, timerSec, a) {
+  if (!v) return "";   // the readout above already says "off"
+  const teal = (t) => `<b style="color:var(--battman-teal)">${t}</b>`;
+  const warn = (t) => `<b style="color:var(--battman-amber)">${t}</b>`;
+  const on = OVERRIDES.filter((o) => TARGET_CLEARS[side].includes(o.id) && isOn(o, a));
+  if (!on.length) return warn(`Does nothing yet: no ${side === "sell" ? "Sell, Sell Solar or Drain" : "Buy Override or Buy Anytime"} is on.`);
+  const kept = on.filter((o) => !clearsItself(o, a)).map((o) =>
+    warn(`Won't clear ${o.name}: ${isNoSell(o, a) ? "it's set to No Sell" : "No reset is on"}.`));
+  const cleared = on.filter((o) => clearsItself(o, a));
+  if (!cleared.length) return kept.join(" ");
+  const names = cleared.map((o) => `<b style="color:${colours(o).c}">${o.name}</b>`).join(" &amp; ");
+  const reached = Math.abs(v) < 0.005 ? teal("breaks even") : `${side === "sell" ? "reaches" : "drops to"} ${teal(money(v))}`;
+  const endSec = timerSec > 0 ? timerSec : resetSec(a);
+  const or = endSec ? `, or at ${teal(whenText(endSec))}` : "";
+  return [`${names} ${cleared.length > 1 ? "clear" : "clears"} when today's net ${reached}${or}.`, ...kept].join(" ");
+}
+
+// Does midnight end the Net Target before its timer (or, with none, the daily reset) does? Then the small line says so.
+export function targetEndsAtMidnight(timerSec, a) {
+  const end = timerSec > 0 ? timerSec : resetSec(a);
+  return !end || end > window.BattmanLib.nextAt("00:00").sec + 60;
 }
 
 // ── one 60px override row ────────────────────────────────────────────────────────────────────

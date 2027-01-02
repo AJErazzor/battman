@@ -15,7 +15,7 @@
 import { AMBER as AMBER_ENT, BattmanCardBase, SIGEN, battmanDefine, battmanMap, battmanPicker, esc, inCardPicker } from "./battman-card-base.js";
 import { helpRegister } from "./battman-help-layer.js";
 import "./battman-lib.js";   // sets window.BattmanLib: here before the card first draws
-import { OVERRIDES, PLUG_TEXT, READBACK_STYLE, colours, isFalse, isOn, isTrue, money, num, pad2, presetAttrs, presetRows, presetValue, readbackHtml, rowHtml, socLocked, stripHtml } from "./battman-overrides-core.js";
+import { OVERRIDES, PLUG_TEXT, READBACK_STYLE, askTimerHtml, colours, isFalse, isOn, isTrue, money, needTimer, netReadbackHtml, noTimerText, num, pad2, presetAttrs, presetRows, presetValue, readbackHtml, rowHtml, socLocked, stripHtml, targetEndsAtMidnight } from "./battman-overrides-core.js";
 
 // Battman's own names are replaced by the entity map's when the card starts (run); the rest are named directly.
 const E = {
@@ -108,7 +108,7 @@ function editHtml(o, P, UL) {
   const input = (id, label, color, attrs, border, fz) =>
     `<div style="flex:1"><span style="${FL};color:${color}">${label}</span><input id="${id}" type="number" ${attrs} style="${NUM};border:1px solid ${border};font-size:${fz}px"></div>`;
   return `<div style="background:var(--battman-surface-popup);padding:12px;border-radius:10px;font-family:var(--battman-font,var(--primary-font-family,var(--ha-font-family-body,Roboto,sans-serif)))">`
-    + `<div style="font-size:14px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:${K.c};display:flex;align-items:center;min-height:44px;box-sizing:border-box;padding:0 60px 9px 0;margin-bottom:9px;border-bottom:1px solid ${K.dim}">${o.name}</div>`
+    + `<div id="title" style="font-size:14px;font-weight:800;letter-spacing:0.04em;text-transform:uppercase;color:${K.c};display:flex;align-items:center;min-height:44px;box-sizing:border-box;padding:0 60px 9px 0;margin-bottom:9px;border-bottom:1px solid ${K.dim}">${o.name}</div>`
     + `<div id="body">`
     + (chips ? `<div style="margin-bottom:10px">${chips}</div>` : "")
     + `<div style="display:flex;gap:8px;margin-bottom:10px">`
@@ -142,6 +142,7 @@ function editHtml(o, P, UL) {
     + `<div style="display:flex;gap:8px"><div id="savecancel" style="flex:1;text-align:center;padding:11px;border-radius:7px;font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--battman-text-muted);border:1px solid var(--battman-border-neutral);cursor:pointer">Cancel</div>`
     + `<div id="saveok" style="flex:1.4;text-align:center;padding:11px;border-radius:7px;font-size:11px;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;color:var(--battman-green);background:var(--battman-green-soft-bg);border:1px solid var(--battman-green-border-strong);cursor:pointer">Save preset</div></div></div>`
     + `<div id="pvw" style="display:none"></div>`
+    + `<div id="ask" style="display:none"></div>`
     + `</div>`;
 }
 
@@ -157,10 +158,41 @@ function openEdit(o, anchor) {
   if (!dlg) return;
   const Q = (id) => dlg.querySelector("#" + id);
   let untilSec = 0;
-  const pv = () => { Q("pv").innerHTML = L.preview(Q("t").value, Q("u").value, "no timer — stays until cleared"); };
+  // the settings as typed: what Set sends, and what the lines under the boxes describe
+  const typed = () => {
+    const d = { [o.soc]: parseFloat(Q("s").value) || 0, [o.price]: parseFloat(Q("p").value) || 0,
+      [o.reset]: Q("r").getAttribute("data-on") !== "1" };
+    if (ph) d.drainBatteryPlughole = ph.getAttribute("data-on") === "1";
+    return d;
+  };
+  const pv = () => { Q("pv").innerHTML = L.preview(Q("t").value, Q("u").value, noTimerText(o, typed(), P)); };
   const secs = () => (untilSec > 0 ? untilSec : L.timerSec(Q("t"), Q("u")));
   const send = (d) => { fireParams(d); closeDialog(dlg); };
   const startTimer = (sec) => { if (sec > 0) H.callService("timer", "start", { entity_id: E.timer, duration: Math.round(sec) }); };
+
+  // "No timer set": asked in place of the editor, so what was typed is still there afterwards
+  let asking = false;
+  const askShow = (on) => {
+    asking = on;
+    Q("title").style.display = on ? "none" : "flex";   // the question has its own title
+    Q("body").style.display = on ? "none" : "";
+    Q("ask").style.display = on ? "" : "none";
+  };
+  const apply = (d, sec) => { startTimer(sec); send(d); };
+  let waiting = null;   // the settings to send if the answer is Set anyway
+  const askOrApply = (d, sec) => {
+    const list = sec > 0 ? [] : needTimer(d, P, timerOf(hassNow().states).state === "active");
+    if (!list.length) return apply(d, sec);
+    waiting = d;
+    Q("ask").innerHTML = askTimerHtml(list, d, P, true);
+    askShow(true);
+  };
+  Q("ask").addEventListener("click", (e) => {
+    const t = e.target.closest ? e.target.closest("[data-a]") : null;
+    if (!t) return;
+    if (t.dataset.a === "askset") apply(waiting, 0);
+    else if (t.dataset.a === "asktimer") { fill(waiting); askShow(false); }   // (a preset's values go in the boxes)
+  });
 
   // no-reset toggle
   const lockToggle = () => {
@@ -170,6 +202,7 @@ function openEdit(o, anchor) {
     el.style.borderColor = on ? "var(--battman-amber-border)" : "var(--battman-border-neutral)";
     el.innerHTML = on ? L.lockSvg("var(--battman-amber)", 15) + `<span style="font-size:11px;font-weight:800;color:var(--battman-amber)">ON</span>`
       : `<span style="font-size:11px;font-weight:800;color:var(--battman-text-muted)">OFF</span>`;
+    pv();   // No reset changes when it ends
   };
   Q("r").addEventListener("click", lockToggle);
   const ph = Q("ph");
@@ -198,8 +231,7 @@ function openEdit(o, anchor) {
     const pr = (P.overridePresets || [])[pi];
     if (!pr) return;
     const v = pr.values || {};
-    startTimer(L.presetSec(pr));
-    send(presetAttrs(o, v[o.id]));
+    askOrApply(presetAttrs(o, v[o.id]), L.presetSec(pr));
   };
   dlg.querySelectorAll("[data-preset]").forEach((el) => el.addEventListener("click", () => applyPreset(+el.dataset.preset)));
   // hold a chip: what it does, with Close / Start now (shown in place of the editor)
@@ -208,9 +240,10 @@ function openEdit(o, anchor) {
   xBack(dlg, () => {
     if (pvi >= 0) { pvi = -1; pvShow(false); return true; }
     if (Q("save").style.display === "block") { Q("save").style.display = "none"; Q("body").style.display = "block"; return true; }
+    if (asking) { askShow(false); return true; }
     return false;
   });
-  holdPreview(dlg, () => Q("save").style.display !== "block" && pvi < 0, (c) => {
+  holdPreview(dlg, () => Q("save").style.display !== "block" && !asking && pvi < 0, (c) => {
     pvi = +c.dataset.preset;
     const pr = (P.overridePresets || [])[pvi];
     if (!pr) { pvi = -1; return; }
@@ -220,7 +253,7 @@ function openEdit(o, anchor) {
   Q("pvw").addEventListener("click", (e) => {
     const t = e.target.closest ? e.target.closest("[data-a]") : null;
     if (!t) return;
-    if (t.dataset.a === "pvgo") applyPreset(pvi);
+    if (t.dataset.a === "pvgo") { const pi = pvi; pvi = -1; pvShow(false); applyPreset(pi); }
     else if (t.dataset.a === "pvclose") { pvi = -1; pvShow(false); }
   });
 
@@ -235,6 +268,7 @@ function openEdit(o, anchor) {
     // Drain: read back the switch as it is here, not as last saved
     const now = ph ? { ...P, drainBatteryPlughole: ph.getAttribute("data-on") === "1" } : P;
     Q("rb").innerHTML = readbackHtml(o, soc, price, now);
+    pv();   // the battery level is one of the things that ends it
   };
   Q("s").addEventListener("input", rb);
   Q("p").addEventListener("input", rb);
@@ -243,13 +277,7 @@ function openEdit(o, anchor) {
     cheapestPrice(H, Q("cx"), parseFloat(Q("s").value) || 0, secs(), K, (v) => { Q("p").value = v; rb(); }, rb));
 
   // Set / Clear
-  Q("set").addEventListener("click", () => {
-    const d = { [o.soc]: parseFloat(Q("s").value) || 0, [o.price]: parseFloat(Q("p").value) || 0 };
-    startTimer(secs());
-    d[o.reset] = Q("r").getAttribute("data-on") !== "1";
-    if (ph) d.drainBatteryPlughole = ph.getAttribute("data-on") === "1";
-    send(d);
-  });
+  Q("set").addEventListener("click", () => askOrApply(typed(), secs()));
   Q("clear").addEventListener("click", () => {
     const d = { [o.soc]: 0, [o.price]: 0, [o.reset]: true };
     if (o.id === "drain") d.drainBatteryPlughole = false;
@@ -274,14 +302,17 @@ function openEdit(o, anchor) {
     send({ overridePresets: (P.overridePresets || []).concat([np]) });
   });
 
-  // start values
-  Q("s").value = parseFloat(P[o.soc]) || "";
-  Q("p").value = parseFloat(P[o.price]) || "";
+  // put settings in the boxes and switches
+  const fill = (d) => {
+    Q("s").value = parseFloat(d[o.soc]) || "";
+    Q("p").value = parseFloat(d[o.price]) || "";
+    if (isFalse(d[o.reset]) !== (Q("r").getAttribute("data-on") === "1")) lockToggle();
+    if (ph && isTrue(d.drainBatteryPlughole) !== (ph.getAttribute("data-on") === "1")) plugToggle();
+    rb();
+  };
   const tm = H.states[E.timer] || {};
   if (tm.state === "active" && tm.attributes && tm.attributes.finishes_at) Q("u").value = L.clk(new Date(tm.attributes.finishes_at));
-  pv(); rb();
-  if (isFalse(P[o.reset])) lockToggle();
-  if (ph && isTrue(P.drainBatteryPlughole)) plugToggle();
+  fill(P);   // start with what's set now
 }
 
 // Hold: what this override's values mean.
@@ -494,7 +525,8 @@ function openControl(anchor) {
   const UL = L.runUntilList(H);
   const pins = OVERRIDES.filter((o) => P[o.pin] === "show").map((o) => o.id);
   let MG = false, SV = false, SVALS = null, OPEN = -1, TDUR = "", TUNT = "", ARM = String(P.armedScene || ""), PV = -1;
-  let DRAFT = null;   // what was typed in a panel when its Save was pressed: { i, s, p, locked, plug }
+  let DRAFT = null;   // what was typed in a panel when its Save or Set was pressed: { i, s, p, locked, plug }
+  let ASK = null;     // the "No timer set" question: { html, go: what Set anyway does }
   let NTSIDE = "sell", NTV = 0, NTSV = false, ntHold = null, ntN = 0;
   const tm0 = H.states[E.timer] || {};
   if (tm0.state === "active" && tm0.attributes && tm0.attributes.finishes_at) TUNT = L.clk(new Date(tm0.attributes.finishes_at));
@@ -611,6 +643,7 @@ function openControl(anchor) {
       + `<div id="ntv" style="flex:1;height:44px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border-radius:6px;background:var(--battman-surface-card);border:1px solid ${NT.d};font-size:20px;font-weight:800"></div>`
       + `<div data-a="ntdown" data-d="1" oncontextmenu="return false" style="${SQ};border:1px solid var(--battman-green-border);color:var(--battman-green)">+</div></div>`
       + `<div id="ntr" style="display:flex;justify-content:space-between;gap:8px;margin-top:8px;font-size:12px;font-weight:700;color:${NT.c}"></div>`
+      + `<div id="ntrb" style="${READBACK_STYLE};margin:8px 0 6px"></div>`
       + `<div style="font-size:10px;color:var(--battman-text-dim);margin-top:4px">5¢ per tap · hold to speed up · Set clears the ${NTSIDE === "sell" ? "buy" : "sell"} side</div>`;
     const sv = NTSV ? `<div style="display:flex;gap:6px;margin-bottom:10px"><input id="ntnm" type="text" maxlength="16" placeholder="Preset name" style="flex:1;min-width:0;box-sizing:border-box;height:34px;background:var(--battman-surface-card);border:1px solid ${NT.d};border-radius:6px;color:var(--battman-text-bright);font-size:14px;font-weight:700;padding:0 10px"><div data-a="ntsaveok" style="${BTN};flex:none;padding:8px 14px;background:${NT.w};color:${NT.c};border:1px solid ${NT.d}">Save</div></div>` : "";
     const btns = `<div style="display:flex;gap:6px"><div data-a="ntclear" style="${BTN};background:transparent;color:var(--battman-text-muted);border:1px solid var(--battman-border-neutral)">Clear</div>`
@@ -687,11 +720,32 @@ function openControl(anchor) {
   if (!dlg) return;
   const q = (sel) => dlg.querySelector(sel);
   const closeIt = () => closeDialog(dlg);
-  const pv = (i) => { const p = q("#pv" + i); if (p) p.innerHTML = L.preview(TDUR, TUNT, "no timer — stays until cleared"); };
+  // the settings typed in panel i: what its Set sends, and what the lines under its boxes describe
+  const typed = (i) => {
+    const o = OVERRIDES[i];
+    const d = { [o.soc]: parseFloat(q("#s" + i).value) || 0, [o.price]: parseFloat(q("#p" + i).value) || 0 };
+    const r = q("#r" + i); if (r) d[o.reset] = r.getAttribute("data-on") !== "1";
+    const ph = q("#ph" + i); if (ph) d.drainBatteryPlughole = ph.getAttribute("data-on") === "1";
+    return d;
+  };
+  // the small line under the timer boxes (99 = the Net Target's panel, whose read-back also names the timer's end)
+  const pv = (i) => {
+    const p = q("#pv" + i);
+    if (!p) return;
+    if (i !== 99) { p.innerHTML = L.preview(TDUR, TUNT, noTimerText(OVERRIDES[i], typed(i), P)); return; }
+    const midnight = NTV !== 0 && targetEndsAtMidnight(timerSecShared(), P) ? " · target ends midnight" : "";
+    p.innerHTML = L.preview(TDUR, TUNT, "no timer") + midnight;
+    const rb = q("#ntrb");
+    if (rb) rb.innerHTML = netReadbackHtml(NTSIDE, NTV, timerSecShared(), P);
+    // the open panel grows with its read-back
+    const b = q("#b99");
+    if (b && b.style.maxHeight && b.style.maxHeight !== "0px") expand(b);
+  };
   const ntShow = () => {
     const e = q("#ntv");
     if (e) { e.innerHTML = ntFmt(NTV); e.style.color = NTV === 0 ? "var(--battman-text-dim)" : "var(--battman-text-bright)"; }
     const r = q("#ntr"); if (r) r.innerHTML = ntReadout();
+    pv(99);
   };
   const expand = (b) => { if (b) b.style.maxHeight = (b.scrollHeight + 4) + "px"; };
   const collapseAll = () => { ["b99", ...OVERRIDES.map((o, i) => "b" + i)].forEach((id) => { const b = q("#" + id); if (b) b.style.maxHeight = "0px"; }); };
@@ -709,6 +763,7 @@ function openControl(anchor) {
     const ph = q("#ph" + i);
     const now = ph ? { ...P, drainBatteryPlughole: ph.getAttribute("data-on") === "1" } : P;
     q("#rb" + i).innerHTML = readbackHtml(o, soc, price, now);
+    pv(i);   // the battery level is one of the things that ends it
     // an open panel grows with its read-back (panels open by max-height)
     const b = q("#b" + i);
     if (b && b.style.maxHeight && b.style.maxHeight !== "0px") expand(b);
@@ -725,11 +780,11 @@ function openControl(anchor) {
       const ph = q("#ph" + i);
       if (ph && (ph.getAttribute("data-on") === "1") !== DRAFT.plug) ACT.pht(ph);
     }
-    pv(i);
     rbPanel(i);
   };
-  const fillNet = () => { const t = q("#t99"), u = q("#u99"); if (t) t.value = TDUR; if (u) u.value = TUNT; pv(99); ntShow(); };
+  const fillNet = () => { const t = q("#t99"), u = q("#u99"); if (t) t.value = TDUR; if (u) u.value = TUNT; ntShow(); };
   const render = () => {
+    if (ASK) { q("#cc").innerHTML = ASK.html; return; }   // the question on its own, so the popup is only as tall as it
     const html = `<div style="position:relative"><div style="font-size:11px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:var(--battman-text-muted);display:flex;align-items:center;min-height:44px;box-sizing:border-box;padding:0 60px 9px 0;margin-bottom:9px;border-bottom:1px solid var(--battman-border-neutral-soft)">Overrides</div>`
       + ntPanel() + OVERRIDES.map(panel).join("")
       + (scenesStrip() ? `<div style="font-size:10px;font-weight:800;letter-spacing:0.16em;text-transform:uppercase;color:var(--battman-text-dim);margin:12px 2px 6px">Scenes</div><div style="display:flex;flex-wrap:wrap;gap:6px;padding-bottom:2px">${scenesStrip()}</div>` : "")
@@ -774,6 +829,20 @@ function openControl(anchor) {
     el.innerHTML = rBox(on);
   };
 
+  // Apply settings d with go(), after asking when they have no timer. i = the panel Add a timer goes back to, with
+  // d in its boxes (a preset's values, or what was typed there); -1 = none.
+  const askOr = (d, sec, go, i) => {
+    const list = sec > 0 ? [] : needTimer(d, P, timerOf(hassNow().states).state === "active");
+    if (!list.length) return go();
+    if (i >= 0) {
+      const o = OVERRIDES[i];
+      OPEN = i;
+      DRAFT = { i, s: d[o.soc] || "", p: d[o.price] || "", locked: isFalse(d[o.reset]), plug: isTrue(d.drainBatteryPlughole) };
+    }
+    ASK = { html: askTimerHtml(list, d, P, i >= 0), go };
+    render();
+  };
+
   const ACT = {
     toggle(t) {
       const i = +t.dataset.i, b = q("#b" + i);
@@ -795,7 +864,7 @@ function openControl(anchor) {
       fire({ [o.pin]: on ? "hide" : "show" });
       render();
     },
-    rt(t) { lockToggle(t); },
+    rt(t) { lockToggle(t); if (OPEN >= 0) pv(OPEN); },   // No reset changes when it ends
     pht(t) {
       const on = t.getAttribute("data-on") !== "1";
       t.setAttribute("data-on", on ? "1" : "0");
@@ -823,13 +892,12 @@ function openControl(anchor) {
         () => rbPanel(i));
     },
     set(t) {
-      const i = +t.dataset.i, o = OVERRIDES[i];
-      const d = { [o.soc]: parseFloat(q("#s" + i).value) || 0, [o.price]: parseFloat(q("#p" + i).value) || 0 };
-      startTimer(timerSecShared());
-      const r = q("#r" + i); if (r) d[o.reset] = r.getAttribute("data-on") !== "1";
-      const ph = q("#ph" + i); if (ph) d.drainBatteryPlughole = ph.getAttribute("data-on") === "1";
-      fire(d); closeIt();
+      const i = +t.dataset.i, d = typed(i), sec = timerSecShared();
+      askOr(d, sec, () => { startTimer(sec); fire(d); closeIt(); }, i);
     },
+    // the answers to "No timer set"
+    askset() { const go = ASK.go; ASK = null; go(); },
+    asktimer() { ASK = null; render(); },
     clear(t) {
       const o = OVERRIDES[+t.dataset.i];
       const d = { [o.soc]: 0, [o.price]: 0, [o.reset]: true };
@@ -838,13 +906,14 @@ function openControl(anchor) {
     },
     apply(t) {
       if (MG) return;
-      const p = presets[+t.dataset.pi], v = p.values || {};
-      if (Object.keys(v).length > 1) { hassNow().callService("script", E.scene.split(".")[1], { name: p.name }); closeIt(); return; }
+      const p = presets[+t.dataset.pi], v = p.values || {}, sec = L.presetSec(p);
       const d = {};
       OVERRIDES.forEach((o) => {
         if (v[o.id]) Object.assign(d, presetAttrs(o, v[o.id]));
       });
-      fire(d); startTimer(L.presetSec(p)); closeIt();
+      // a scene is applied by its script; it has no panel of its own to add a timer in
+      if (Object.keys(v).length > 1) askOr(d, sec, () => { hassNow().callService("script", E.scene.split(".")[1], { name: p.name }); closeIt(); }, -1);
+      else askOr(d, sec, () => { fire(d); startTimer(sec); closeIt(); }, OVERRIDES.findIndex((o) => v[o.id]));
     },
     del(t) {
       const pi = +t.dataset.pi, dn = presets[pi] && presets[pi].name;
@@ -954,8 +1023,8 @@ function openControl(anchor) {
   });
   ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => dlg.addEventListener(ev, ntUp, true));
   dlg.addEventListener("close", ntUp);
-  xBack(dlg, () => { if (PV >= 0) { ACT.pvclose(); return true; } if (SV) { ACT.savecancel(); return true; } return false; });
-  holdPreview(dlg, (c, e) => !MG && !SV && PV < 0 && !(e.target.closest && e.target.closest("[data-a=arm],[data-a=del]")) && c.dataset.pi !== undefined,
+  xBack(dlg, () => { if (ASK) { ACT.asktimer(); return true; } if (PV >= 0) { ACT.pvclose(); return true; } if (SV) { ACT.savecancel(); return true; } return false; });
+  holdPreview(dlg, (c, e) => !MG && !SV && !ASK && PV < 0 && !(e.target.closest && e.target.closest("[data-a=arm],[data-a=del]")) && c.dataset.pi !== undefined,
     (c) => { PV = +c.dataset.pi; render(); });
   render();
 }

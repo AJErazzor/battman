@@ -2,7 +2,7 @@
 // named by its first argument:
 //   { snapshots: { "row:<scenario>:<id>" | "strip:<scenario>": html }, results: [{ n, ok, got, exp }] }
 // The Python test (tests/test_overrides_card.py) compares the snapshots with what the old card produced and fails on
-// any result that isn't ok. Time is frozen (13:30 on 4 Mar 2026, Adelaide) so the output repeats.
+// any result that isn't ok. Time is frozen (14:30 on 4 Mar 2026, Adelaide) so the output repeats.
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -40,6 +40,7 @@ const MET = new RealDate(NOW - 3600e3).toISOString() + "|5";
 const clone = (o) => JSON.parse(JSON.stringify(o));
 function world(attrs = {}, extra = {}) {
   const st = clone(FIX);
+  st[PE].attributes.confirmNoTimer = false;   // "No timer set" has its own checks (5c); everywhere else Set just sets
   Object.assign(st[PE].attributes, clone(attrs));
   for (const k of Object.keys(st[PE].attributes)) if (st[PE].attributes[k] === "__MET__") st[PE].attributes[k] = MET;
   // a forecast: 5-minute intervals from now, cheap in the middle
@@ -416,6 +417,96 @@ const O = (id) => CORE.OVERRIDES.find((o) => o.id === id);
   await hold(d, { preset: "0" });
   pvw.ls.click({ target: { closest: () => ({ dataset: { a: "pvgo" } }) } });
   T("popup: Start now applies the chip", [w.ev(), w.calls], [[{ action: "SetAttribute", sellOverrideSOC: 20, sellOverridePrice: 30, sellOverrideAllowReset: false }], [["timer", "start", { entity_id: TM, duration: 3600 }]]]);
+}
+
+// ---- 5c. "No timer set", and what the editors say about when things end (now = 14:30) ----
+{
+  const plain = (h) => h.replace(/<[^>]+>/g, "").replace(/&amp;/g, "&");
+  const RESET = { watchdogResetOverridesAt: "2026-01-01T10:00:00" }, ASKS = { ...RESET, confirmNoTimer: true };
+  const RUNNING = { [TM]: { state: "active", attributes: { finishes_at: new RealDate(NOW + 3600e3).toISOString() } } };
+  const sell = (soc, price, reset = true) => ({ sellOverrideSOC: soc, sellOverridePrice: price, sellOverrideAllowReset: reset });
+  const ids = (d, a = ASKS, running = false) => CORE.needTimer(d, a, running).map((o) => o.id);
+
+  // who is asked about
+  T("ask: an override with no timer", ids(sell(30, 20)), ["sell"]);
+  T("ask: a setting that isn't there yet counts as on", ids(sell(30, 20), RESET), ["sell"]);
+  T("ask: not when the warning is off, or a timer is running", [ids(sell(30, 20), { ...RESET, confirmNoTimer: false }), ids(sell(30, 20), ASKS, true)], [[], []]);
+  T("ask: not for clearing, No reset or No Sell", [ids(sell(0, 0)), ids(sell(30, 20, false)), ids(sell(100, 0))], [[], [], []]);
+  T("ask: Sell at 100% with a price does clear itself", ids(sell(100, 20)), ["sell"]);
+  T("ask: a negative Buy price counts", ids({ buyOverrideSOC: 0, buyOverridePrice: -5 }), ["buy"]);
+
+  // what the question says
+  const q = (d, a = ASKS) => plain(CORE.askTimerHtml(CORE.needTimer(d, a, false), d, a, true));
+  T("ask: level and daily reset", q(sell(30, 20)), "No timer setSell Override stays on until the battery reaches 30%, or 10:00am tomorrow, whichever is first.Add a timerSet anyway");
+  T("ask: no level", q(sell(0, 20)).includes("stays on until 10:00am tomorrow."), true);
+  T("ask: a reset still to come today", q(sell(0, 20), { ...ASKS, watchdogResetOverridesAt: "2026-01-01T17:30:00" }).includes("until 5:30pm."), true);
+  T("ask: no daily reset set", [q(sell(0, 20), { confirmNoTimer: true }).includes("until you clear it."), q(sell(30, 20), { confirmNoTimer: true }).includes("until the battery reaches 30%.")], [true, true]);
+  T("ask: two overrides", q({ ...sell(30, 20), buyAnytimeSOC: 80, buyAnytimePrice: 9 }).includes("Sell Override & Buy Anytime stay on until each reaches its battery level, or 10:00am tomorrow, whichever is first."), true);
+
+  // the small line under the timer boxes
+  const line = (d) => CORE.noTimerText(O("sell"), d, ASKS);
+  T("no timer line", [line(sell(30, 20)), line(sell(0, 20)), line(sell(0, 0)), line(sell(30, 20, false)), line(sell(100, 0))],
+    ["no timer · ends at 30% or 10:00am tomorrow", "no timer · ends at 10:00am tomorrow", "no timer", "no timer · stays until cleared", "no timer · stays until cleared"]);
+
+  const at = []; for (const ms of [0, 250, 499, 501, 600, 999]) { skew = ms; at.push(line(sell(0, 20))); } skew = 0;
+  T("no timer line: never a minute short, whenever in a second it's drawn", [...new Set(at)], ["no timer · ends at 10:00am tomorrow"]);
+
+  // the Net Target's read-back
+  const net = (side, v, sec, a) => plain(CORE.netReadbackHtml(side, v, sec, { ...RESET, ...a }));
+  T("net: no timer", net("sell", 5, 0, sell(30, 20)), "Sell Override clears when today's net reaches $5.00, or at 10:00am tomorrow.");
+  T("net: break even with a 3 h timer", net("sell", 0.001, 10800, sell(30, 20)), "Sell Override clears when today's net breaks even, or at 5:30pm.");
+  T("net: a timer past midnight", net("sell", 5, 15.5 * 3600, sell(30, 20)), "Sell Override clears when today's net reaches $5.00, or at 6:00am tomorrow.");
+  T("net: a budget clears both buy overrides", net("buy", -3, 0, { buyOverrideSOC: 80, buyOverridePrice: 10, buyAnytimeSOC: 60, buyAnytimePrice: 8 }),
+    "Buy Override & Buy Anytime clear when today's net drops to −$3.00, or at 10:00am tomorrow.");
+  T("net: nothing to clear", [net("sell", 5, 0, { buyOverrideSOC: 80 }), net("buy", -3, 0, sell(30, 20))],
+    ["Does nothing yet: no Sell, Sell Solar or Drain is on.", "Does nothing yet: no Buy Override or Buy Anytime is on."]);
+  T("net: overrides it can't clear", [net("sell", 5, 0, sell(30, 20, false)), net("sell", 5, 0, sell(100, 0))],
+    ["Won't clear Sell Override: No reset is on.", "Won't clear Sell Override: it's set to No Sell."]);
+  T("net: one it clears and one it can't", net("sell", 5, 0, { ...sell(30, 20, false), sellSolarSOC: 40 }),
+    "Sell Solar clears when today's net reaches $5.00, or at 10:00am tomorrow. Won't clear Sell Override: No reset is on.");
+  T("net: off", net("sell", 0, 0, sell(30, 20)), "");
+  T("net: midnight ends the target first", [CORE.targetEndsAtMidnight(0, RESET), CORE.targetEndsAtMidnight(10800, RESET), CORE.targetEndsAtMidnight(15.5 * 3600, RESET), CORE.targetEndsAtMidnight(0, { watchdogResetOverridesAt: "2026-01-01T17:30:00" })],
+    [true, false, true, false]);
+
+  // quick edit: Set asks, and nothing is sent until the answer
+  const answer = (d, a) => d.querySelector("#ask").ls.click({ target: { closest: () => ({ dataset: { a } }) } });
+  let w = world(ASKS); C.openEdit(O("sell"), {}); let d = lastDlg;
+  d.querySelector("#s").value = "40"; d.querySelector("#p").value = "12"; d.querySelector("#set").click();
+  T("popup: Set with no timer asks first", [w.ev().length, d.closed, d.querySelector("#body").style.display, d.querySelector("#title").style.display, d.querySelector("#ask").innerHTML.includes("No timer set")], [0, 0, "none", "none", true]);
+  answer(d, "asktimer");
+  T("popup: Add a timer brings the editor back as it was", [d.querySelector("#body").style.display, d.querySelector("#title").style.display, d.querySelector("#s").value, d.querySelector("#p").value, w.ev().length], ["", "flex", 40, 12, 0]);
+  d.querySelector("#set").click(); answer(d, "askset");
+  T("popup: Set anyway sets it", [w.ev(), w.calls, d.closed], [[{ action: "SetAttribute", ...Object.fromEntries(Object.entries(sell(40, 12))) }], [], 1]);
+  w = world(ASKS); C.openEdit(O("sell"), {}); d = lastDlg; d.querySelector("#s").value = "40"; d.querySelector("#t").value = "1"; d.querySelector("#set").click();
+  T("popup: with a timer it just sets", [w.ev().length, w.calls.length, d.closed], [1, 1, 1]);
+  w = world(ASKS, RUNNING); C.openEdit(O("sell"), {}); d = lastDlg; d.querySelector("#s").value = "40"; d.querySelector("#u").value = ""; d.querySelector("#set").click();
+  T("popup: with a timer running it just sets", [w.ev().length, d.closed], [1, 1]);
+  const presets = [{ name: "Chip", timer: 0, values: { sell: { soc: 20, price: 30, allowReset: true } } },
+    { name: "Scene", timer: 0, values: { sell: { soc: 30, price: 25, allowReset: true }, net: { side: "sell", price: 5 } } },
+    { name: "Timed", timer: 3600, values: { sell: { soc: 20, price: 30, allowReset: true } } }];
+  w = world({ ...ASKS, overridePresets: presets }); C.openEdit(O("sell"), {}); d = lastDlg;
+  d.querySelectorAll("[data-preset]").find((c) => c.dataset.preset === "0").click();
+  T("popup: a preset with no timer asks", [w.ev().length, d.querySelector("#ask").innerHTML.includes("20%")], [0, true]);
+  answer(d, "asktimer");
+  T("popup: Add a timer puts the preset's values in the boxes", [d.querySelector("#s").value, d.querySelector("#p").value], [20, 30]);
+
+  // control centre
+  const cc = (attrs = {}, extra = {}) => { const x = world({ ...ASKS, overridePresets: presets, ...attrs }, extra); C.openControl({}); return [x, lastDlg]; };
+  [w, d] = cc(); d.querySelector("#s0").value = "40"; d.querySelector("#p0").value = "12"; click(d, { a: "set", i: "0" });
+  T("cc: Set with no timer asks first", [w.ev().length, d.cc.innerHTML.includes("No timer set"), d.cc.innerHTML.includes("Add a timer"), d.cc.innerHTML.includes("Scenes")], [0, true, true, false]);   // on its own: no list behind it
+  click(d, { a: "asktimer" });
+  T("cc: Add a timer goes back with what was typed", [d.cc.innerHTML.includes("No timer set"), d.querySelector("#s0").value, d.querySelector("#p0").value, w.ev().length], [false, 40, 12, 0]);
+  click(d, { a: "set", i: "0" }); click(d, { a: "askset" });
+  T("cc: Set anyway sets it", [w.ev().length, w.ev()[0].sellOverrideSOC, w.calls.length, d.closed], [1, 40, 0, 1]);
+  [w, d] = cc(); click(d, { a: "apply", pi: "1" });
+  T("cc: a scene with no timer asks, with Cancel", [w.calls.length, d.cc.innerHTML.includes("No timer set"), d.cc.innerHTML.includes(">Cancel<")], [0, true, true]);
+  click(d, { a: "askset" }); T("cc: Set anyway runs the scene", w.calls, [["script", "battman_apply_scene", { name: "Scene" }]]);
+  [w, d] = cc(); click(d, { a: "apply", pi: "2" }); T("cc: a preset with a timer just applies", [w.ev().length, w.calls.length], [1, 1]);
+  [w, d] = cc({}, RUNNING); click(d, { a: "apply", pi: "0" }); T("cc: a timer already running: no question", w.ev().length, 1);
+  [w, d] = cc(); click(d, { a: "ntbe" }); T("cc: the Net Target never asks", [w.ev().length, d.closed], [1, 1]);
+  [w, d] = cc({ ...sell(30, 20), netTargetSellPrice: 5 });
+  T("cc: the Net Target panel says what it does and when it ends", [plain(d.querySelector("#ntrb").innerHTML), d.querySelector("#pv99").innerHTML],
+    ["Sell Override clears when today's net reaches $5.00, or at 10:00am tomorrow.", "no timer · target ends midnight"]);
 }
 
 // ---- 6. the shared pieces ----

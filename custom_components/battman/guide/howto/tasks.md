@@ -310,7 +310,7 @@ A **Sell Override** sells while the feed-in price is at or above its price and t
    <!-- guide:show view="power" popup="Overrides" target="id:tb0" until="next" say="Choose how long, or leave it" -->
 6. If it should stay past its level and the daily reset, tap the box under **No Reset** so it reads ON. Otherwise leave it.
    <!-- guide:show view="power" popup="Overrides" target="id:r0" until="next" say="No Reset, if it should stay" -->
-7. Press **Set**.
+7. Press **Set**. If you left the timer empty and **No Reset** off, it says "No timer set" and when the override will end: press **Set anyway**, or **Add a timer** to go back.
    <!-- guide:show view="power" popup="Overrides" target="Set" until="closed" say="Press Set" -->
 8. Check it: the **Sell Override** row shows **SOC**, **PRICE**, an **EARN** estimate and the move, such as "80% → 40%", and the **State** card's SELL tile shows **Override**. To clear it, double-tap the row, or open its panel and press **Clear**.
    <!-- guide:show view="power" card="battman-overrides" target="Sell Override" until="next" say="Check the row" -->
@@ -335,7 +335,7 @@ A **Sell Solar** override sends the solar to the grid while the feed-in price is
    <!-- guide:show view="power" popup="Overrides" target="id:tb1" until="next" say="Choose how long, or leave it" -->
 6. If it should stay past the daily reset, tap the box under **No Reset** so it reads ON. Otherwise leave it.
    <!-- guide:show view="power" popup="Overrides" target="id:r1" until="next" say="No Reset, if it should stay" -->
-7. Press **Set**.
+7. Press **Set**. If you left the timer empty and **No Reset** off, it says "No timer set" and when the override will end: press **Set anyway**, or **Add a timer** to go back.
    <!-- guide:show view="power" popup="Overrides" target="Set" until="closed" say="Press Set" -->
 8. Check it: the **Sell Solar** row shows its **SOC** and **PRICE**, and the **State** card's SELL tile shows **Solar**. To clear it, double-tap the row.
    <!-- guide:show view="power" card="battman-overrides" target="Sell Solar" until="next" say="Check the row" -->
@@ -360,7 +360,7 @@ A **Buy Override** charges while the buy price is at or below its price and the 
    <!-- guide:show view="power" popup="Overrides" target="id:tb2" until="next" say="Choose how long, or leave it" -->
 6. If it should stay past its level and the daily reset, tap the box under **No Reset** so it reads ON. Otherwise leave it.
    <!-- guide:show view="power" popup="Overrides" target="id:r2" until="next" say="No Reset, if it should stay" -->
-7. Press **Set**.
+7. Press **Set**. If you left the timer empty and **No Reset** off, it says "No timer set" and when the override will end: press **Set anyway**, or **Add a timer** to go back.
    <!-- guide:show view="power" popup="Overrides" target="Set" until="closed" say="Press Set" -->
 8. Check it: the **Buy Override** row shows a **COST** estimate and the move, such as "42% → 80%", and the **State** card's BUY tile shows **Override**. To clear it, double-tap the row.
    <!-- guide:show view="power" card="battman-overrides" target="Buy Override" until="next" say="Check the row" -->
@@ -385,7 +385,7 @@ More: [Overrides](../intermediate/power.md#overrides) · [State](../intermediate
    <!-- guide:show view="power" popup="Overrides" target="Calculate cheapest price" until="next" say="Calculate cheapest price" -->
 6. If it should stay past the daily reset, tap the box under **No Reset** so it reads ON. Otherwise leave it.
    <!-- guide:show view="power" popup="Overrides" target="id:r3" until="next" say="No Reset, if it should stay" -->
-7. Press **Set**.
+7. Press **Set**. If you left the timer empty and **No Reset** off, it says "No timer set" and when the override will end: press **Set anyway**, or **Add a timer** to go back.
    <!-- guide:show view="power" popup="Overrides" target="Set" until="closed" say="Press Set" -->
 8. Check it: the **Buy Anytime** row shows its move, and the **State** card's BUY tile shows **Anytime** while it's driving. To clear it, double-tap the row.
    <!-- guide:show view="power" card="battman-overrides" target="Buy Anytime" until="next" say="Check the row" -->
@@ -410,7 +410,7 @@ The **Drain Battery** override runs the house off the battery with the solar off
    <!-- guide:show view="power" popup="Overrides" target="id:ph4" until="next" say="Plughole, if you want it" -->
 6. To limit how long it lasts, tap a time under **Start for** or **Run until**. Or leave it.
    <!-- guide:show view="power" popup="Overrides" target="id:tb4" until="next" say="Choose how long, or leave it" -->
-7. Press **Set**.
+7. Press **Set**. If you left the timer empty and **No Reset** off, it says "No timer set" and when the override will end: press **Set anyway**, or **Add a timer** to go back.
    <!-- guide:show view="power" popup="Overrides" target="Set" until="closed" say="Press Set" -->
 8. Check it: the **Drain Battery** row shows the move, such as "60% → 30%". While it drains, **Drain** is lit on the **Battery mode** card and **PV Max Limit** is 0. To clear it, double-tap the row.
    <!-- guide:show view="power" card="battman-overrides" target="Drain Battery" until="next" say="Check the row" -->
@@ -429,7 +429,7 @@ The **Net Target** is a goal for today's money: what you've sold, less what you'
    <!-- guide:show view="power" popup="Overrides" target="Net Target" until="press" say="Open Net Target" -->
 3. Tap **Sell** for an amount to make, or **Buy** for a budget.
    <!-- guide:show view="power" popup="Overrides" target="Sell" until="next" say="Pick Sell or Buy" -->
-4. Set the amount with **−** and **+** (5¢ a tap; hold to go faster), or tap **Break even**. Under it, "Net today" shows where today stands and what's left "to make" or "to spend".
+4. Set the amount with **−** and **+** (5¢ a tap; hold to go faster), or tap **Break even**. Under it, "Net today" shows where today stands and what's left "to make" or "to spend", and the next line says which overrides the target will clear.
    <!-- guide:show view="power" popup="Overrides" target="id:ntv" until="next" say="Set the amount" -->
 5. To limit how long it lasts, tap a time under **Start for** or **Run until**. Or leave it: it ends at midnight.
    <!-- guide:show view="power" popup="Overrides" target="id:tb99" until="next" say="Choose how long, or leave it" -->
